@@ -3,23 +3,18 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#1f2a44">
+<meta name="theme-color" content="#121417">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Todo">
 <title>Todo</title>
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <style>
-  :root {
-    --bg: #f5f4f0; --card: #fff; --ink: #1d1d1f; --muted: #8a8a8e;
-    --line: #e6e4de; --accent: #1f2a44; --accent-soft: #e3e7f1; --done: #b5b3ad; --warn: #b4532a;
-  }
-  @media (prefers-color-scheme: dark) {
-    :root { --bg: #121417; --card: #1c1f24; --ink: #ececec; --muted: #8b8f96;
-      --line: #2a2e35; --accent: #8fa8ff; --accent-soft: #252c3d; --done: #5a5e66; --warn: #e08a5f; }
-  }
+  :root { color-scheme: dark;
+    --bg: #121417; --card: #1c1f24; --ink: #ececec; --muted: #8b8f96; --onaccent: #121417;
+    --line: #2a2e35; --accent: #8fa8ff; --accent-soft: #252c3d; --done: #5a5e66; --warn: #e08a5f; --star: #f2c14e; }
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   html, body { margin: 0; background: var(--bg); color: var(--ink);
     font: 17px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
@@ -36,7 +31,7 @@
   header .range { color: var(--muted); font-size: 14px; }
   .nav { border: 0; background: var(--card); width: 38px; height: 38px; border-radius: 10px;
     font-size: 20px; cursor: pointer; }
-  .todayBtn { border: 0; background: var(--accent); color: var(--card); border-radius: 10px;
+  .todayBtn { border: 0; background: var(--accent); color: var(--onaccent); border-radius: 10px;
     padding: 0 12px; height: 38px; font-size: 15px; cursor: pointer; }
 
   /* Tage */
@@ -58,12 +53,20 @@
     border: 2px solid var(--muted); background: none; padding: 0; cursor: pointer;
     display: grid; place-items: center; }
   li.done .chk { background: var(--accent); border-color: var(--accent); }
-  li.done .chk::after { content: ""; width: 6px; height: 11px; border: solid var(--card);
+  li.done .chk::after { content: ""; width: 6px; height: 11px; border: solid var(--onaccent);
     border-width: 0 2.5px 2.5px 0; transform: translateY(-1px) rotate(45deg); }
   .time { flex: none; font-size: 14px; color: var(--accent); font-variant-numeric: tabular-nums; min-width: 40px; }
   .txt { flex: 1; min-width: 0; word-wrap: break-word; cursor: pointer; }
   .sub { display: block; font-size: 13px; color: var(--muted); }
   li.done .txt, li.done .time { color: var(--done); text-decoration: line-through; }
+  .star { flex: none; border: 0; background: none; color: var(--muted); font-size: 20px;
+    width: 32px; height: 32px; padding: 0; cursor: pointer; opacity: .45; }
+  li.imp .star { color: var(--star); opacity: 1; }
+  li.imp { box-shadow: inset 3px 0 0 var(--star); }
+  li.imp .txt { font-weight: 600; }
+  li.done .star { opacity: .25; }
+  .dayHead .clr { border: 0; background: none; color: var(--accent); font-size: 13px; padding: 0 0 0 10px; cursor: pointer; }
+  section.preview .dayHead .d { color: var(--star); }
   .quick { flex: none; border: 1px solid var(--line); background: none; border-radius: 8px;
     font-size: 13px; padding: 4px 8px; color: var(--accent); cursor: pointer; }
 
@@ -91,19 +94,19 @@
   .chips { display: flex; flex-wrap: wrap; gap: 8px; }
   .chip { border: 1px solid var(--line); background: var(--card); border-radius: 20px;
     padding: 7px 12px; font-size: 15px; cursor: pointer; }
-  .chip.on { background: var(--accent); color: var(--card); border-color: var(--accent); }
+  .chip.on { background: var(--accent); color: var(--onaccent); border-color: var(--accent); }
   .sheet input[type=date], .sheet input[type=time] { font: inherit; font-size: 15px; color: var(--ink);
     background: var(--card); border: 1px solid var(--line); border-radius: 20px; padding: 6px 12px; min-height: 36px; }
   .sheet .actions { display: flex; justify-content: space-between; margin-top: 20px; }
   .sheet .actions button { border: 0; border-radius: 12px; padding: 12px 18px; font-size: 16px; cursor: pointer; }
   .sheet .del { background: none; color: var(--warn); }
-  .sheet .ok { background: var(--accent); color: var(--card); }
+  .sheet .ok { background: var(--accent); color: var(--onaccent); }
 
-  .toast { position: fixed; left: 50%; bottom: calc(env(safe-area-inset-bottom) + 20px); z-index: 30;
-    transform: translateX(-50%); background: var(--ink); color: var(--bg);
+  .toast { position: fixed; box-shadow: 0 4px 20px rgba(0,0,0,.5); left: 50%; bottom: calc(env(safe-area-inset-bottom) + 20px); z-index: 30;
+    transform: translateX(-50%); background: #ececec; color: #121417;
     padding: 10px 16px; border-radius: 10px; font-size: 15px; display: none; gap: 14px; align-items: center; white-space: nowrap; }
   .toast.show { display: flex; }
-  .toast button { border: 0; background: none; color: #8fa8ff; font-weight: 600; cursor: pointer; }
+  .toast button { border: 0; background: none; color: #2f4fc4; font-weight: 600; cursor: pointer; }
 </style>
 </head>
 <body>
@@ -122,12 +125,13 @@
     <button id="exportBtn">Backup exportieren</button>
     <label>Backup importieren<input type="file" id="importFile" accept="application/json" hidden></label>
   </div>
-  <div class="hint">Tipp: „18:30 Rolle“ setzt die Uhrzeit direkt.</div>
+  <div class="hint">Tipps: „18:30 Rolle“ setzt die Uhrzeit, „Steuer!“ markiert als wichtig.<br>Mehrere Zeilen einfügen = mehrere Aufgaben. „↻ Jeden …“ im Bearbeiten nimmt eine Aufgabe in die Standardwoche auf.</div>
 </div>
 
 <div class="sheetBg" id="sheetBg"></div>
 <div class="sheet" id="sheet">
   <input class="text" id="eText" enterkeyhint="done">
+  <div class="chips" style="margin-top:12px"><button class="chip" id="eStar">★ Wichtig</button><button class="chip" id="eTpl"></button></div>
   <div class="lbl">Tag</div>
   <div class="chips" id="eDays"></div>
   <div class="lbl">Uhrzeit</div>
@@ -157,7 +161,7 @@ function load() {
   let s = null;
   try { s = JSON.parse(localStorage.getItem(KEY)); } catch (e) {}
   if (!s || !Array.isArray(s.items)) s = { items: [] };
-  s.items.forEach(i => { if (i.date === undefined) i.date = null; if (i.time === undefined) i.time = null; });
+  s.items.forEach(i => { if (i.date === undefined) i.date = null; if (i.time === undefined) i.time = null; if (i.star === undefined) i.star = false; });
   if (!s.template) s.template = DEFAULT_TEMPLATE;
   s.v = 2;
   return s;
@@ -221,12 +225,15 @@ function render() {
     const cls = ds === tIso ? 'today' : ds < tIso ? 'past' : '';
     out.push(sectionEl((ds === tIso ? 'Heute · ' : '') + WD[k], fmtShort(d), items, ds, cls, false, open ? open + ' offen' : (items.length ? '✓' : '')));
   }
+  const ahead = state.items.filter(i => i.star && !i.done && i.date && i.date > we).sort((a, b) => a.date.localeCompare(b.date) || sortItems(a, b));
+  if (ahead.length) out.push(sectionEl('★ Wichtig demnächst', ahead.length + '', ahead, null, 'preview', true));
   const some = state.items.filter(i => !i.date).sort(sortItems);
   out.push(sectionEl('Irgendwann', '', some, '', '', false, some.filter(i => !i.done).length ? some.filter(i => !i.done).length + ' offen' : ''));
   $('days').replaceChildren(...out);
 }
 
 function sectionEl(title, sub, items, dateStr, cls, overdue, count) {
+  const preview = cls === 'preview';
   const s = document.createElement('section');
   if (cls) s.className = cls;
   if (dateStr) s.id = 'd-' + dateStr;
@@ -236,19 +243,25 @@ function sectionEl(title, sub, items, dateStr, cls, overdue, count) {
   h.children[0].textContent = title;
   h.children[1].textContent = overdue ? '' : sub;
   h.children[2].textContent = overdue ? sub : (count || '');
+  const doneItems = items.filter(i => i.done);
+  if (!overdue && doneItems.length) {
+    const c = document.createElement('button'); c.className = 'clr'; c.textContent = 'Erledigte löschen';
+    c.onclick = () => removeItems(doneItems, doneItems.length + ' gelöscht');
+    h.append(c);
+  }
   const card = document.createElement('div');
   card.className = 'card';
   const ul = document.createElement('ul');
-  items.forEach(i => ul.append(row(i, overdue)));
+  items.forEach(i => ul.append(row(i, overdue, preview)));
   card.append(ul);
   if (!overdue) card.append(addRow(dateStr || null));
   s.append(h, card);
   return s;
 }
 
-function row(item, overdue) {
+function row(item, overdue, preview) {
   const li = document.createElement('li');
-  if (item.done) li.className = 'done';
+  li.className = (item.done ? 'done ' : '') + (item.star ? 'imp' : '');
   const chk = document.createElement('button');
   chk.className = 'chk';
   chk.setAttribute('aria-label', item.done ? 'Wieder öffnen' : 'Erledigt');
@@ -261,12 +274,17 @@ function row(item, overdue) {
   if (overdue) { const sb = document.createElement('span'); sb.className = 'sub'; sb.textContent = label(item.date); txt.append(sb); }
   txt.onclick = () => openSheet(item);
   li.append(txt);
-  if (overdue) {
+  if (overdue && !preview) {
     const q = document.createElement('button');
     q.className = 'quick'; q.textContent = '→ Heute';
     q.onclick = () => { item.date = iso(today()); save(); render(); };
     li.append(q);
   }
+  const st = document.createElement('button');
+  st.className = 'star'; st.textContent = item.star ? '★' : '☆';
+  st.setAttribute('aria-label', 'Wichtig');
+  st.onclick = () => { item.star = !item.star; save(); render(); };
+  li.append(st);
   return li;
 }
 
@@ -287,6 +305,16 @@ function addRow(dateStr) {
       else inp.blur();
     };
     inp.onblur = () => { if (inp.value.trim()) addItem(inp.value, dateStr); render(); };
+    // Mehrere Zeilen einfügen = mehrere Aufgaben (wie bei der Einkaufsliste)
+    inp.onpaste = e => {
+      const t = (e.clipboardData || window.clipboardData).getData('text');
+      const lines = t.split(/\r?\n/).map(l => l.replace(/^\s*([-*•–]|\d+[.)]|\[ ?x? ?\])\s*/i, '').trim()).filter(Boolean);
+      if (lines.length < 2) return;
+      e.preventDefault();
+      lines.forEach(l => addItem(l, dateStr));
+      inp.onblur = null; render();
+      showToast(lines.length + ' Aufgaben eingefügt');
+    };
   };
   return r;
 }
@@ -302,11 +330,20 @@ function renderKeepFocus(dateStr) {
 function addItem(raw, dateStr) {
   let text = raw.trim(), time = null, m;
   if (!text) return false;
+  let star = false;
+  if (/\s*!$/.test(text) && text.replace(/\s*!+$/, '')) { star = true; text = text.replace(/\s*!+$/, ''); }
   if ((m = text.match(/^(\d{1,2})[:.](\d{2})\s+(.+)$/)) && +m[1] < 24 && +m[2] < 60) { time = pad(+m[1]) + ':' + m[2]; text = m[3]; }
   else if ((m = text.match(/^(\d{1,2})\s*uhr\s+(.+)$/i)) && +m[1] < 24) { time = pad(+m[1]) + ':00'; text = m[2]; }
-  state.items.push({ id: uid(), text, done: false, date: dateStr, time, created: Date.now() });
+  state.items.push({ id: uid(), text, done: false, date: dateStr, time, star, created: Date.now() });
   save();
   return true;
+}
+
+function removeItems(list, msg) {
+  const before = state.items.slice();
+  state.items = state.items.filter(i => !list.includes(i));
+  save(); render();
+  showToast(msg, () => { state.items = before; save(); render(); });
 }
 
 /* ---------- Bearbeiten ---------- */
@@ -315,9 +352,25 @@ function openSheet(item) {
   editing = item;
   $('eText').value = item.text;
   $('eTime').value = item.time || '';
-  renderDayChips();
+  renderDayChips(); renderFlags();
   $('sheetBg').classList.add('show'); $('sheet').classList.add('show');
 }
+function renderFlags() {
+  $('eStar').classList.toggle('on', !!editing.star);
+  const b = $('eTpl');
+  if (!editing.date) { b.style.display = 'none'; return; }
+  const k = (parse(editing.date).getDay() + 6) % 7, txt = ($('eText').value.trim() || editing.text).toLowerCase();
+  const inTpl = state.template[k].some(t => t.toLowerCase() === txt);
+  b.style.display = ''; b.textContent = '↻ Jeden ' + ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'][k];
+  b.classList.toggle('on', inTpl);
+}
+$('eStar').onclick = () => { editing.star = !editing.star; renderFlags(); };
+$('eTpl').onclick = () => {
+  const k = (parse(editing.date).getDay() + 6) % 7, txt = $('eText').value.trim() || editing.text;
+  const list = state.template[k], ix = list.findIndex(t => t.toLowerCase() === txt.toLowerCase());
+  if (ix >= 0) list.splice(ix, 1); else list.push(txt);
+  save(); renderFlags();
+};
 function renderDayChips() {
   const t = today(), cur = editing.date;
   const base = cur ? parse(cur) : t;
@@ -330,12 +383,12 @@ function renderDayChips() {
   opts.forEach(([l, v]) => {
     const c = document.createElement('button'); c.className = 'chip'; c.textContent = l;
     if (v === cur && !(l === '+1 Woche')) { c.classList.add('on'); matched = true; }
-    c.onclick = () => { editing.date = v; renderDayChips(); };
+    c.onclick = () => { editing.date = v; renderDayChips(); renderFlags(); };
     wrap.append(c);
   });
   const di = document.createElement('input'); di.type = 'date'; di.value = cur || '';
   if (cur && !matched) di.style.borderColor = 'var(--accent)';
-  di.onchange = () => { editing.date = di.value || null; renderDayChips(); };
+  di.onchange = () => { editing.date = di.value || null; renderDayChips(); renderFlags(); };
   wrap.append(di);
 }
 function closeSheet() {
@@ -357,10 +410,7 @@ $('eNoTime').onclick = () => { $('eTime').value = ''; };
 $('eDel').onclick = () => {
   const it = editing; editing = null;
   $('sheetBg').classList.remove('show'); $('sheet').classList.remove('show');
-  const before = state.items.slice();
-  state.items = state.items.filter(i => i !== it);
-  save(); render();
-  showToast('Gelöscht', () => { state.items = before; save(); render(); });
+  removeItems([it], 'Gelöscht');
 };
 
 /* ---------- Navigation ---------- */
