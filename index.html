@@ -230,7 +230,7 @@
   <div class="chips" id="sOffice"></div>
   <div class="lbl">Tagesregeln (eine pro Zeile)</div>
   <textarea id="sRules" rows="3"></textarea>
-  <div class="lbl">Standardwoche (eine Aufgabe pro Zeile, füllt jede neue Woche automatisch)</div>
+  <div class="lbl">Standardwoche (eine Aufgabe pro Zeile, Uhrzeit davor möglich, z. B. „20:15 Tatort“)</div>
   <div id="sTpl"></div>
   <div class="lbl">Daten (liegen nur auf diesem Handy)</div>
   <div class="chips"><button class="chip" id="exportBtn">Backup exportieren</button>
@@ -253,7 +253,7 @@ const QUICK_TIMES = ['08:00', '12:00', '17:00', '18:00', '19:00', '20:00'];
 const DEFAULT_TEMPLATE = [
   ['Lesen', 'Blackroll'], ['Rolle', 'Podcast'], ['Zweisamkeit'],
   ['Blackroll', 'Rolle', '30 Min Putzen', 'Freunde treffen', 'Zeit für mich'],
-  ['Essensplanung', 'Kochen', 'Netflix'], ['Rolle', 'Putzen', 'Lesen oder Zweisamkeit'], ['Rolle', 'Kochen', 'Tatort']
+  ['Essensplanung', 'Kochen', 'Netflix'], ['Rolle', 'Putzen', 'Lesen oder Zweisamkeit'], ['Rolle', 'Kochen', '20:15 Tatort']
 ];
 const KINDS = { buero: 'Büro', home: 'Homeoffice', frei: 'Frei', we: 'Wochenende' };
 const DEFAULT_RULES = ['10.000 Schritte', 'Handy nur 8–20 Uhr', 'Bett um 22 Uhr'];
@@ -313,6 +313,11 @@ function load(obj) {
     s.items = s.items.filter(i => !(i.auto && /^büro$/i.test(i.text.trim()) && !i.done));
   }
   if (!s.dayKinds) s.dayKinds = {};
+  if (!s.tatort2015) {
+    s.template = s.template.map(l => l.map(t => /^tatort$/i.test(t.trim()) ? '20:15 Tatort' : t));
+    s.items.forEach(i => { if (/^tatort$/i.test(i.text.trim()) && !i.time) i.time = '20:15'; });
+    s.tatort2015 = true;
+  }
   if (!THEMES[s.theme]) s.theme = 'blue';
   s.v = 3;
   return s;
@@ -364,9 +369,11 @@ function autoFill(ws) {
   state.template.forEach((list, k) => {
     const ds = iso(addDays(ws, k));
     if (ds < t) return;
-    list.forEach(text => {
-      if (state.items.some(i => i.date === ds && i.text.toLowerCase() === text.toLowerCase())) return;
-      state.items.push(mk({ text, date: ds, auto: true }));
+    list.forEach(entry => {
+      const p = parseQuick(entry, ds);   // Vorlage darf Uhrzeit/! enthalten, z. B. „20:15 Tatort“
+      if (!p) return;
+      if (state.items.some(i => i.date === ds && i.text.toLowerCase() === p.text.toLowerCase())) return;
+      state.items.push(mk({ text: p.text, date: ds, time: p.time, star: p.star, auto: true }));
     });
   });
   state.filled[key] = true;
@@ -873,7 +880,7 @@ function renderEdit() {
   if (cur) {
     const k = wdIdx(parse(cur)), txt = ($('eText').value.trim() || it.text).toLowerCase();
     b.style.display = ''; b.textContent = '↻ Jeden ' + WD[k];
-    b.classList.toggle('on', state.template[k].some(x => x.toLowerCase() === txt));
+    b.classList.toggle('on', state.template[k].some(x => (parseQuick(x, null) || {}).text?.toLowerCase() === txt));
   } else b.style.display = 'none';
   // Tage
   const base = cur ? parse(cur) : t;
@@ -937,8 +944,9 @@ $('eNoTime').onclick = () => { $('eTime').value = ''; renderEdit(); };
 $('eStar').onclick = () => { editing.star = !editing.star; renderEdit(); };
 $('eTpl').onclick = () => {
   const k = wdIdx(parse(editing.date)), txt = $('eText').value.trim() || editing.text;
-  const list = state.template[k], ix = list.findIndex(x => x.toLowerCase() === txt.toLowerCase());
-  if (ix >= 0) list.splice(ix, 1); else list.push(txt);
+  const list = state.template[k], ix = list.findIndex(x => (parseQuick(x, null) || {}).text?.toLowerCase() === txt.toLowerCase());
+  const tm = $('eTime').value;
+  if (ix >= 0) list.splice(ix, 1); else list.push((tm ? tm + ' ' : '') + txt);
   save(); renderEdit();
 };
 $('eDel').onclick = () => { const it = editing; editing = null; hideSheets(); removeItems([it], 'Gelöscht'); };
