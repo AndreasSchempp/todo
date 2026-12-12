@@ -144,6 +144,8 @@
   .chips { display: flex; flex-wrap: wrap; gap: 8px; }
   .chip { border: 1px solid var(--line); background: var(--card); border-radius: 20px; padding: 6px 12px;
     font-size: 15px; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; }
+  .chips#eTimeChips { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+  #eTimeChips .chip { justify-content: center; padding: 6px 0; }
   .chip.on { background: var(--accent); color: var(--onaccent); border-color: var(--accent); }
   .sheet input[type=date], .sheet input[type=time] { font: inherit; font-size: 15px; color: var(--ink);
     background: var(--card); border: 1px solid var(--line); border-radius: 20px; padding: 6px 12px; min-height: 36px; }
@@ -228,8 +230,7 @@
   <div class="chips" id="sThemes" style="flex-wrap:nowrap"></div>
   <div class="lbl">Bürotage (Standard, pro Tag oben antippbar)</div>
   <div class="chips" id="sOffice"></div>
-  <div class="lbl">Tagesregeln (eine pro Zeile)</div>
-  <textarea id="sRules" rows="3"></textarea>
+  <textarea id="sRules" hidden></textarea>
   <div class="lbl">Standardwoche (eine Aufgabe pro Zeile, Uhrzeit davor möglich, z. B. „20:15 Tatort“)</div>
   <div id="sTpl"></div>
   <div class="lbl">Daten (liegen nur auf diesem Handy)</div>
@@ -249,7 +250,7 @@ const MON = ['Jan', 'Feb', 'März', 'Apr', 'Mai', 'Juni', 'Juli', 'Aug', 'Sep', 
 const COLORS = ['#8fa8ff', '#5fd0a0', '#f2c14e', '#f08a8a', '#c49bff', '#5cc8e0', '#f0a35e', '#a0a8b4'];
 const THEMES = { blue: ['Nachtblau', '#121417', '#8fa8ff'], orange: ['Graphit', '#18181a', '#ff9f43'],
   green: ['Schwarz', '#000000', '#3ddc97'], petrol: ['Petrol', '#14181a', '#2ec4b6'] };
-const QUICK_TIMES = ['08:00', '12:00', '17:00', '18:00', '19:00', '20:00'];
+const QUICK_TIMES = ['07:00', '08:00', '09:00', '10:00', '11:00', '12:00', '13:00', '14:00', '15:00', '16:00', '17:00', '18:00', '19:00', '20:00', '20:15', '21:00'];
 const DEFAULT_TEMPLATE = [
   ['Lesen', 'Blackroll'], ['Rolle', 'Podcast'], ['Zweisamkeit'],
   ['Blackroll', 'Rolle', '30 Min Putzen', 'Freunde treffen', 'Zeit für mich'],
@@ -501,7 +502,6 @@ function render() {
   if (v === 'today') {
     $('h1').textContent = 'Heute';
     $('h2').textContent = WDL[wdIdx(t)] + ', ' + t.getDate() + '. ' + MON[t.getMonth()] + ' · KW ' + isoWeek(t) + ' · ' + kindLabel(dayKind(iso(t)), iso(t));
-    out.push(rulesSection());
     const od = overdueItems();
     if (od.length) out.push(section({ title: 'Überfällig', right: od.length + ' offen', items: od, cls: 'overdue', mode: 'list' }));
     const dl = deadlineSection(14);
