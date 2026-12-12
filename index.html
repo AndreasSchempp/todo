@@ -48,11 +48,11 @@
   .head .more { border: 0; background: none; color: var(--muted); font-size: 18px; padding: 0 4px; cursor: pointer; }
   .dtype { font-size: 11px; padding: 1px 7px; border-radius: 10px; border: 1px solid currentColor; }
   .dtype { background: none; cursor: pointer; font-family: inherit; }
-  .dt-buero { color: var(--buero); } .dt-home { color: var(--home); } .dt-we { color: var(--we); } .dt-frei { color: var(--frei); }
+  .dt-buero { color: var(--buero); } .dt-home { color: var(--home); } .dt-we { color: var(--we); } .dt-frei, .dt-feiertag { color: var(--frei); }
   section.k-buero .card { border-top: 2px solid var(--buero); }
   section.k-home .card { border-top: 2px solid var(--home); }
   section.k-we .card { border-top: 2px solid var(--we); }
-  section.k-frei .card { border-top: 2px solid var(--frei); }
+  section.k-frei .card, section.k-feiertag .card { border-top: 2px solid var(--frei); }
   section.today .head .t { color: var(--accent); }
   section.today .card { box-shadow: 0 0 0 2px var(--accent); }
   section.past .head { opacity: .55; }
@@ -351,10 +351,33 @@ function autoFill(ws) {
   save();
 }
 
-function defaultKind(ds) { const k = wdIdx(parse(ds)); return k >= 5 ? 'we' : (state.officeDays.includes(k) ? 'buero' : 'home'); }
+/* Gesetzliche Feiertage Bayern (Mariä Himmelfahrt gilt in München) */
+function easter(y) {
+  const a = y % 19, b = Math.floor(y / 100), c = y % 100, d = Math.floor(b / 4), e = b % 4, f = Math.floor((b + 8) / 25),
+    g = Math.floor((b - f + 1) / 3), h = (19 * a + b - d - g + 15) % 30, i = Math.floor(c / 4), k = c % 4,
+    l = (32 + 2 * e + 2 * i - h - k) % 7, m = Math.floor((a + 11 * h + 22 * l) / 451),
+    mo = Math.floor((h + l - 7 * m + 114) / 31), da = ((h + l - 7 * m + 114) % 31) + 1;
+  return new Date(y, mo - 1, da);
+}
+const _hol = {};
+function holidays(y) {
+  if (_hol[y]) return _hol[y];
+  const e = easter(y), m = {};
+  const fix = (mo, d, n) => { m[iso(new Date(y, mo - 1, d))] = n; };
+  const rel = (off, n) => { m[iso(addDays(e, off))] = n; };
+  fix(1, 1, 'Neujahr'); fix(1, 6, 'Hl. Drei Könige'); rel(-2, 'Karfreitag'); rel(1, 'Ostermontag'); fix(5, 1, 'Tag der Arbeit');
+  rel(39, 'Christi Himmelfahrt'); rel(50, 'Pfingstmontag'); rel(60, 'Fronleichnam'); fix(8, 15, 'Mariä Himmelfahrt');
+  fix(10, 3, 'Tag der Dt. Einheit'); fix(11, 1, 'Allerheiligen'); fix(12, 25, '1. Weihnachtstag'); fix(12, 26, '2. Weihnachtstag');
+  return (_hol[y] = m);
+}
+const holiday = ds => holidays(+ds.slice(0, 4))[ds] || null;
+function kindLabel(kc, ds) { return kc === 'feiertag' ? '🎉 ' + holiday(ds) : KINDS[kc]; }
+
+function defaultKind(ds) {
+  if (holiday(ds)) return 'feiertag'; const k = wdIdx(parse(ds)); return k >= 5 ? 'we' : (state.officeDays.includes(k) ? 'buero' : 'home'); }
 function dayKind(ds) { return state.dayKinds[ds] || defaultKind(ds); }
 function cycleKind(ds) {
-  const order = wdIdx(parse(ds)) >= 5 ? ['we', 'buero', 'home', 'frei'] : ['buero', 'home', 'frei'];
+  const order = holiday(ds) ? ['feiertag', 'buero', 'home'] : wdIdx(parse(ds)) >= 5 ? ['we', 'buero', 'home', 'frei'] : ['buero', 'home', 'frei'];
   const next = order[(order.indexOf(dayKind(ds)) + 1) % order.length];
   if (next === defaultKind(ds)) delete state.dayKinds[ds]; else state.dayKinds[ds] = next;
   save(); render();
@@ -448,7 +471,7 @@ function render() {
 
   if (v === 'today') {
     $('h1').textContent = 'Heute';
-    $('h2').textContent = WDL[wdIdx(t)] + ', ' + t.getDate() + '. ' + MON[t.getMonth()] + ' · KW ' + isoWeek(t) + ' · ' + KINDS[dayKind(iso(t))];
+    $('h2').textContent = WDL[wdIdx(t)] + ', ' + t.getDate() + '. ' + MON[t.getMonth()] + ' · KW ' + isoWeek(t) + ' · ' + kindLabel(dayKind(iso(t)), iso(t));
     out.push(rulesSection());
     const od = overdueItems();
     if (od.length) out.push(section({ title: 'Überfällig', right: od.length + ' offen', items: od, cls: 'overdue', mode: 'list' }));
@@ -508,7 +531,7 @@ const byDate = (a, b) => a.date.localeCompare(b.date) || sortItems(a, b);
 const overdueItems = () => state.items.filter(i => !i.done && !i.auto && i.date && i.date < tIso()).sort(byDate);
 
 function daySection(d, prefix) {
-  const ds = iso(d), k = wdIdx(d), kc = dayKind(ds), kl = KINDS[kc], ts = tIso();
+  const ds = iso(d), k = wdIdx(d), kc = dayKind(ds), kl = kindLabel(kc, ds), ts = tIso();
   const items = state.items.filter(i => i.date === ds).sort(sortItems);
   const cls = ['k-' + kc, ds === ts && state.view === 'week' ? 'today' : '', ds < ts ? 'past' : ''].join(' ');
   return section({ title: prefix + WD[k], sub: fmtShort(d), items, drop: { date: ds }, cls, countOpen: true, kind: [kc, kl, ds], id: 'd-' + ds });
