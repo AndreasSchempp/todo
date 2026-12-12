@@ -188,7 +188,7 @@
   <div class="inner">
     <div class="qprev" id="qprev"></div>
     <div class="row">
-      <input id="qin" placeholder="z. B. „morgen 18:30 Rolle“" enterkeyhint="send">
+      <input id="qin" placeholder="Neue Aufgabe" enterkeyhint="send">
       <button type="submit" aria-label="Hinzufügen">+</button>
     </div>
   </div>
@@ -550,9 +550,6 @@ function render() {
     out.push(ng);
   }
 
-  const h = el('div', 'hint');
-  h.innerHTML = 'Unten eintippen: „morgen 18:30 Rolle“, „So: Simon anrufen“, „21.12. Zahnarzt“, „Steuer!“, „Bilder #Weihnachten“<br>Wischen → erledigt · Wischen ← verschieben · ⋮⋮ festhalten und ziehen zum Umsortieren';
-  out.push(h);
   $('main').replaceChildren(...out);
   updatePreview();
 }
