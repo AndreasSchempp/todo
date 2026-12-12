@@ -184,7 +184,7 @@ function isoWeek(d) {
 }
 const fmtShort = d => d.getDate() + '.' + (d.getMonth() + 1) + '.';
 function label(dateStr) {
-  if (!dateStr) return 'Irgendwann';
+  if (!dateStr) return 'Ohne Tag';
   const d = parse(dateStr), t = today(), diff = Math.round((d - t) / 864e5);
   if (diff === 0) return 'Heute';
   if (diff === 1) return 'Morgen';
@@ -228,7 +228,7 @@ function render() {
   const ahead = state.items.filter(i => i.star && !i.done && i.date && i.date > we).sort((a, b) => a.date.localeCompare(b.date) || sortItems(a, b));
   if (ahead.length) out.push(sectionEl('★ Wichtig demnächst', ahead.length + '', ahead, null, 'preview', true));
   const some = state.items.filter(i => !i.date).sort(sortItems);
-  out.push(sectionEl('Irgendwann', '', some, '', '', false, some.filter(i => !i.done).length ? some.filter(i => !i.done).length + ' offen' : ''));
+  out.push(sectionEl('Ohne Tag', '', some, '', '', false, some.filter(i => !i.done).length ? some.filter(i => !i.done).length + ' offen' : ''));
   $('days').replaceChildren(...out);
 }
 
@@ -376,7 +376,7 @@ function renderDayChips() {
   const base = cur ? parse(cur) : t;
   const opts = [
     ['Heute', iso(t)], ['Morgen', iso(addDays(t, 1))],
-    ['+1 Woche', iso(addDays(base < t ? t : base, 7))], ['Irgendwann', null]
+    ['+1 Woche', iso(addDays(base < t ? t : base, 7))], ['Ohne Tag', null]
   ];
   const wrap = $('eDays'); wrap.replaceChildren();
   let matched = false;
