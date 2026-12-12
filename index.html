@@ -466,10 +466,19 @@ $('importFile').onchange = async e => {
   try {
     const s = JSON.parse(await f.text());
     if (!s || !Array.isArray(s.items)) throw 0;
-    const before = state;
-    localStorage.setItem(KEY, JSON.stringify(s));
-    state = load(); save(); render();
-    showToast(s.items.length + ' Aufgaben importiert', () => { state = before; save(); render(); });
+    // Zusammenführen statt überschreiben: vorhandene Aufgaben bleiben, gleiche IDs werden aktualisiert
+    const before = JSON.parse(JSON.stringify(state));
+    let n = 0;
+    s.items.forEach(it => {
+      if (!it || !it.text) return;
+      const ix = state.items.findIndex(i => i.id === it.id);
+      const clean = { id: it.id || uid(), text: it.text, done: !!it.done, doneAt: it.doneAt || null,
+        date: it.date || null, time: it.time || null, star: !!it.star, created: it.created || Date.now() };
+      if (ix >= 0) state.items[ix] = clean; else { state.items.push(clean); n++; }
+    });
+    if (Array.isArray(s.template) && s.template.length === 7) state.template = s.template;
+    save(); render();
+    showToast(n + ' Aufgaben übernommen', () => { state = before; save(); render(); });
   } catch (err) { showToast('Datei nicht lesbar'); }
   e.target.value = '';
 };
