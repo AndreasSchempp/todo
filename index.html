@@ -1126,6 +1126,27 @@ document.addEventListener('visibilitychange', () => {
 if (navigator.storage && navigator.storage.persist) navigator.storage.persist();
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 
+/* Übernahme per Link: …/todo/#add=<Base64> — der Teil nach # verlässt nie das Handy (wird nicht an GitHub gesendet) */
+(function importFromLink() {
+  const m = location.hash.match(/^#add=([A-Za-z0-9_\-]+)/);
+  if (!m) return;
+  history.replaceState(null, '', location.pathname);
+  try {
+    const b64 = m[1].replace(/-/g, '+').replace(/_/g, '/');
+    const bytes = Uint8Array.from(atob(b64), c => c.charCodeAt(0));
+    const lines = JSON.parse(new TextDecoder().decode(bytes));
+    let n = 0;
+    lines.forEach(l => {
+      const p = parseQuick(l, null);
+      if (!p || state.items.some(i => i.text === p.text && i.date === p.date)) return;
+      addParsed(p, null); n++;
+    });
+    save();
+    state.view = 'some';
+    setTimeout(() => showToast(n + ' Aufgaben übernommen', n > 0), 300);
+  } catch (e) { setTimeout(() => showToast('Link konnte nicht gelesen werden'), 300); }
+})();
+
 render();
 if (state.view === 'week') scrollToToday();
 </script>
