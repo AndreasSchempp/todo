@@ -452,7 +452,18 @@ function render() {
     $('h2').textContent = weekStart.getDate() + '. ' + (weekStart.getMonth() !== end.getMonth() ? MON[weekStart.getMonth()] + ' ' : '')
       + '– ' + end.getDate() + '. ' + MON[end.getMonth()] + ' ' + end.getFullYear();
     if (isCur) { const od = overdueItems(); if (od.length) out.push(section({ title: 'Überfällig', right: od.length + ' offen', items: od, cls: 'overdue', mode: 'list' })); }
-    for (let k = 0; k < 7; k++) out.push(daySection(addDays(weekStart, k), ''));
+    const ts = tIso();
+    let past = 0;
+    for (let k = 0; k < 7; k++) {
+      const d = addDays(weekStart, k);
+      if (iso(d) < ts && !state.showPast) { past++; continue; }
+      out.push(daySection(d, ''));
+    }
+    if (past || (state.showPast && ts > iso(weekStart))) {
+      const tg = el('button', 'newGroup', state.showPast ? 'Vergangene Tage ausblenden' : past + ' vergangene ' + (past === 1 ? 'Tag' : 'Tage') + ' anzeigen');
+      tg.onclick = () => { state.showPast = !state.showPast; save(); render(); };
+      if (state.showPast) out.push(tg); else out.splice(isCur && overdueItems().length ? 1 : 0, 0, tg);
+    }
     const ahead = state.items.filter(i => i.star && !i.done && i.date && i.date > iso(end)).sort(byDate);
     if (ahead.length) out.push(section({ title: '★ Wichtig demnächst', right: ahead.length + '', items: ahead, cls: 'preview', mode: 'list' }));
   }
