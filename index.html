@@ -135,7 +135,8 @@
   <div class="lbl">Tag</div>
   <div class="chips" id="eDays"></div>
   <div class="lbl">Uhrzeit</div>
-  <div class="chips"><input type="time" id="eTime"><button class="chip" id="eNoTime">ohne</button></div>
+  <div class="chips" id="eTimeChips"></div>
+  <div class="chips" style="margin-top:8px"><input type="time" id="eTime"><button class="chip" id="eNoTime">ohne</button></div>
   <div class="actions"><button class="del" id="eDel">Löschen</button><button class="ok" id="eOk">Fertig</button></div>
 </div>
 
@@ -352,7 +353,7 @@ function openSheet(item) {
   editing = item;
   $('eText').value = item.text;
   $('eTime').value = item.time || '';
-  renderDayChips(); renderFlags();
+  renderDayChips(); renderFlags(); renderTimeChips();
   $('sheetBg').classList.add('show'); $('sheet').classList.add('show');
 }
 function renderFlags() {
@@ -406,7 +407,21 @@ function closeSheet() {
 $('eOk').onclick = closeSheet;
 $('sheetBg').onclick = closeSheet;
 $('eText').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); closeSheet(); } };
-$('eNoTime').onclick = () => { $('eTime').value = ''; };
+const QUICK_TIMES = ['08:00', '12:00', '17:00', '18:00', '19:00', '20:00'];
+function renderTimeChips() {
+  const w = $('eTimeChips'), cur = $('eTime').value;
+  w.replaceChildren();
+  QUICK_TIMES.forEach(t => {
+    const c = document.createElement('button');
+    c.className = 'chip' + (cur === t ? ' on' : '');
+    c.textContent = t.replace(/^0/, '');
+    c.onclick = () => { $('eTime').value = cur === t ? '' : t; renderTimeChips(); };
+    w.append(c);
+  });
+  $('eNoTime').classList.toggle('on', !cur);
+}
+$('eTime').oninput = renderTimeChips;
+$('eNoTime').onclick = () => { $('eTime').value = ''; renderTimeChips(); };
 $('eDel').onclick = () => {
   const it = editing; editing = null;
   $('sheetBg').classList.remove('show'); $('sheet').classList.remove('show');
