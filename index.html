@@ -314,6 +314,12 @@ function load(obj) {
     s.items = s.items.filter(i => !(i.auto && /^büro$/i.test(i.text.trim()) && !i.done));
   }
   if (!s.dayKinds) s.dayKinds = {};
+  if (!s.freeOrder) {
+    const byDate = {};
+    s.items.filter(i => i.date).forEach(i => (byDate[i.date] = byDate[i.date] || []).push(i));
+    Object.values(byDate).forEach(l => l.sort((a, b) => (a.time && b.time) ? a.time.localeCompare(b.time) : a.time ? -1 : b.time ? 1 : (a.order || 0) - (b.order || 0)).forEach((x, k) => { x.order = k + 1; }));
+    s.freeOrder = true;
+  }
   if (!s.tatort2015) {
     s.template = s.template.map(l => l.map(t => /^tatort$/i.test(t.trim()) ? '20:15 Tatort' : t));
     s.items.forEach(i => { if (/^tatort$/i.test(i.text.trim()) && !i.time) i.time = '20:15'; });
@@ -355,12 +361,25 @@ function mk(o) {
   it.order = nextOrder(it.date, it.group);
   return it;
 }
+// Reihenfolge ist frei (per Ziehen). Termine werden beim Anlegen chronologisch einsortiert.
 function sortItems(a, b) {
   if (a.done !== b.done) return a.done ? 1 : -1;
-  if (a.time && b.time) return a.time.localeCompare(b.time);
-  if (a.time) return -1;
-  if (b.time) return 1;
   return (a.order || 0) - (b.order || 0);
+}
+function renumber(date, group) {
+  bucketOf(date, group).sort((a, b) => (a.order || 0) - (b.order || 0)).forEach((x, k) => { x.order = k + 1; });
+}
+// Termin mit Uhrzeit vor den ersten späteren Termin des Tages setzen, sonst ans Ende
+function placeByTime(item) {
+  if (!item.date) return;
+  const others = bucketOf(item.date, null).filter(x => x !== item).sort((a, b) => (a.order || 0) - (b.order || 0));
+  let ord;
+  if (item.time) {
+    const later = others.find(x => x.time && x.time > item.time);
+    ord = later ? later.order - 0.5 : (others.length ? others[others.length - 1].order + 1 : 1);
+  } else ord = others.length ? others[others.length - 1].order + 1 : 1;
+  item.order = ord;
+  renumber(item.date, null);
 }
 
 /* Standardwoche automatisch (nur heute und künftige Tage, einmal pro Woche) */
@@ -374,7 +393,9 @@ function autoFill(ws) {
       const p = parseQuick(entry, ds);   // Vorlage darf Uhrzeit/! enthalten, z. B. „20:15 Tatort“
       if (!p) return;
       if (state.items.some(i => i.date === ds && i.text.toLowerCase() === p.text.toLowerCase())) return;
-      state.items.push(mk({ text: p.text, date: ds, time: p.time, star: p.star, auto: true }));
+      const it = mk({ text: p.text, date: ds, time: p.time, star: p.star, auto: true });
+      state.items.push(it);
+      if (it.time) placeByTime(it);
     });
   });
   state.filled[key] = true;
@@ -472,6 +493,7 @@ function addParsed(p, defGroup) {
   const group = g ? g.id : (p.date ? null : (defGroup || null));
   const it = mk({ text: p.text, date: p.date, time: p.time, star: p.star, group });
   state.items.push(it);
+  if (it.time) placeByTime(it);
   return it;
 }
 function describe(p) {
@@ -751,6 +773,7 @@ function toggleDone(item) {
 function postpone(item) {
   const before = item.date, to = postponeTarget(item);
   item.date = to;
+  placeByTime(item);
   save(); render();
   showToast(item.text + ' → ' + label(to), () => { item.date = before; save(); render(); });
 }
@@ -865,6 +888,7 @@ function showSheet(id) { $('sheetBg').classList.add('show'); $(id).classList.add
 function hideSheets() { $('sheetBg').classList.remove('show'); document.querySelectorAll('.sheet').forEach(s => s.classList.remove('show')); if (document.activeElement) document.activeElement.blur(); }
 function openItem(item) {
   editing = item;
+  item._origDate = item.date;
   $('eText').value = item.text;
   $('eTime').value = item.time || '';
   renderEdit();
@@ -927,7 +951,9 @@ function closeItem() {
   if (editing) {
     const v = $('eText').value.trim();
     if (v) editing.text = v;
-    editing.time = $('eTime').value || null;
+    const nt = $('eTime').value || null;
+    if (nt !== editing.time || editing.date !== editing._origDate) { editing.time = nt; placeByTime(editing); }
+    delete editing._origDate;
     editing.auto = false;
     save();
   }
