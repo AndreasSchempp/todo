@@ -69,10 +69,12 @@
   li { position: relative; border-bottom: 1px solid var(--line); overflow: hidden; touch-action: pan-y; }
   .swbg { position: absolute; inset: 0; display: flex; justify-content: space-between; align-items: center;
     padding: 0 18px; font-size: 14px; font-weight: 600; color: #fff; }
-  .swbg span { opacity: 0; }
+  .swbg > span { opacity: 0; }
   li.sw-r .swbg { background: #2e8a58; } li.sw-r .swbg .l { opacity: 1; }
   li.sw-l .swbg { background: #3d5bb0; } li.sw-l .swbg .r { opacity: 1; }
   li.sw-go .swbg { filter: brightness(1.3); }
+  li.sw-del .swbg { background: #c0392b; filter: none; }
+  .swbg .r .del { display: none; } li.sw-del .swbg .r .mv { display: none; } li.sw-del .swbg .r .del { display: inline; }
   .fg { position: relative; background: var(--card); display: flex; align-items: center; gap: 9px;
     padding: 9px 6px 9px 2px; min-height: 50px; }
   li.timed .fg { background: color-mix(in srgb, var(--term) 8%, var(--card)); }
@@ -635,7 +637,8 @@ function row(item, mode) {
   const li = el('li', [item.done ? 'done' : '', item.star ? 'imp' : '', item.time ? 'timed' : ''].join(' '));
   li.dataset.id = item.id;
   const bg = el('div', 'swbg');
-  bg.append(el('span', 'l', item.done ? '↺ Wieder offen' : '✓ Erledigt'), el('span', 'r', '→ ' + label(postponeTarget(item))));
+  const rr = el('span', 'r'); rr.append(el('span', 'mv', '→ ' + label(postponeTarget(item))), el('span', 'del', '🗑 Löschen'));
+  bg.append(el('span', 'l', item.done ? '↺ Wieder offen' : '✓ Erledigt'), rr);
   const fg = el('div', 'fg');
   const grip = el('span', 'grip', '⋮⋮');
   if (mode === 'normal') grip.onpointerdown = e => startDrag(e, item, li);
@@ -803,16 +806,20 @@ function attachSwipe(li, fg, item) {
     fg.style.transform = 'translateX(' + dx + 'px)';
     li.classList.toggle('sw-r', dx > 0); li.classList.toggle('sw-l', dx < 0);
     li.classList.toggle('sw-go', Math.abs(dx) > 90);
+    const del = dx < -Math.min(200, fg.offsetWidth * 0.55);
+    if (del && !li.classList.contains('sw-del') && navigator.vibrate) navigator.vibrate(10);
+    li.classList.toggle('sw-del', del);
   });
   const reset = () => {
     fg.style.transition = 'transform .15s'; fg.style.transform = '';
-    setTimeout(() => { fg.style.transition = ''; li.classList.remove('sw-r', 'sw-l', 'sw-go'); }, 160);
+    setTimeout(() => { fg.style.transition = ''; li.classList.remove('sw-r', 'sw-l', 'sw-go', 'sw-del'); }, 160);
   };
   fg.addEventListener('pointerup', () => {
     if (phase === 2) {
       suppressClick = Date.now();
       const d = dx; reset();
       if (d > 90) setTimeout(() => toggleDone(item), 120);
+      else if (d < -Math.min(200, fg.offsetWidth * 0.55)) setTimeout(() => removeItems([item], 'Gelöscht: ' + item.text), 120);
       else if (d < -90) setTimeout(() => postpone(item), 120);
     }
     phase = 0;
