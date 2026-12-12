@@ -17,7 +17,7 @@
   [data-theme=green]  { --bg:#000000; --card:#111413; --line:#232826; --accent:#3ddc97; --onaccent:#000000; }
   [data-theme=petrol] { --bg:#14181a; --card:#1f2629; --line:#2f383d; --accent:#2ec4b6; --onaccent:#0c1416; }
   :root { color-scheme: dark; --ink:#ececec; --muted:#8b8f96; --done:#5a5e66; --warn:#f07167;
-    --star:#f2c14e; --term:#c49bff; --buero:#6ea8fe; --home:#5fd0a0; --we:#f0a35e; }
+    --star:#f2c14e; --term:#c49bff; --buero:#6ea8fe; --home:#5fd0a0; --we:#f0a35e; --frei:#e58fd0; }
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   html, body { margin: 0; background: var(--bg); color: var(--ink);
     font: 17px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
@@ -47,10 +47,12 @@
   .head .lnk { border: 0; background: none; color: var(--accent); font-size: 13px; padding: 0 0 0 8px; cursor: pointer; white-space: nowrap; }
   .head .more { border: 0; background: none; color: var(--muted); font-size: 18px; padding: 0 4px; cursor: pointer; }
   .dtype { font-size: 11px; padding: 1px 7px; border-radius: 10px; border: 1px solid currentColor; }
-  .dt-buero { color: var(--buero); } .dt-home { color: var(--home); } .dt-we { color: var(--we); }
+  .dtype { background: none; cursor: pointer; font-family: inherit; }
+  .dt-buero { color: var(--buero); } .dt-home { color: var(--home); } .dt-we { color: var(--we); } .dt-frei { color: var(--frei); }
   section.k-buero .card { border-top: 2px solid var(--buero); }
   section.k-home .card { border-top: 2px solid var(--home); }
   section.k-we .card { border-top: 2px solid var(--we); }
+  section.k-frei .card { border-top: 2px solid var(--frei); }
   section.today .head .t { color: var(--accent); }
   section.today .card { box-shadow: 0 0 0 2px var(--accent); }
   section.past .head { opacity: .55; }
@@ -222,6 +224,8 @@
   <h2>Einstellungen</h2>
   <div class="lbl">Farbwelt</div>
   <div class="chips" id="sThemes" style="flex-wrap:nowrap"></div>
+  <div class="lbl">Bürotage (Standard, pro Tag oben antippbar)</div>
+  <div class="chips" id="sOffice"></div>
   <div class="lbl">Tagesregeln (eine pro Zeile)</div>
   <textarea id="sRules" rows="3"></textarea>
   <div class="lbl">Standardwoche (eine Aufgabe pro Zeile, füllt jede neue Woche automatisch)</div>
@@ -245,10 +249,11 @@ const THEMES = { blue: ['Nachtblau', '#121417', '#8fa8ff'], orange: ['Graphit', 
   green: ['Schwarz', '#000000', '#3ddc97'], petrol: ['Petrol', '#14181a', '#2ec4b6'] };
 const QUICK_TIMES = ['08:00', '12:00', '17:00', '18:00', '19:00', '20:00'];
 const DEFAULT_TEMPLATE = [
-  ['Büro', 'Lesen', 'Blackroll'], ['Büro', 'Rolle', 'Podcast'], ['Büro', 'Zweisamkeit'],
+  ['Lesen', 'Blackroll'], ['Rolle', 'Podcast'], ['Zweisamkeit'],
   ['Blackroll', 'Rolle', '30 Min Putzen', 'Freunde treffen', 'Zeit für mich'],
-  ['Büro', 'Essensplanung', 'Kochen', 'Netflix'], ['Rolle', 'Putzen', 'Lesen oder Zweisamkeit'], ['Rolle', 'Kochen', 'Tatort']
+  ['Essensplanung', 'Kochen', 'Netflix'], ['Rolle', 'Putzen', 'Lesen oder Zweisamkeit'], ['Rolle', 'Kochen', 'Tatort']
 ];
+const KINDS = { buero: 'Büro', home: 'Homeoffice', frei: 'Frei', we: 'Wochenende' };
 const DEFAULT_RULES = ['10.000 Schritte', 'Handy nur 8–20 Uhr', 'Bett um 22 Uhr'];
 
 const $ = id => document.getElementById(id);
@@ -297,6 +302,15 @@ function load() {
   if (!Array.isArray(s.rules)) s.rules = DEFAULT_RULES.map(t => ({ id: uid(), text: t }));
   if (!s.ruleLog) s.ruleLog = {};
   if (!s.view) s.view = 'today';
+  // Büro/Homeoffice ist Tagesart, keine Aufgabe
+  if (!Array.isArray(s.officeDays)) {
+    const od = [];
+    s.template.forEach((l, k) => { if (k < 5 && l.some(t => /^büro$/i.test(t.trim()))) od.push(k); });
+    s.officeDays = od.length ? od : [0, 1, 2, 4];
+    s.template = s.template.map(l => l.filter(t => !/^büro$/i.test(t.trim())));
+    s.items = s.items.filter(i => !(i.auto && /^büro$/i.test(i.text.trim()) && !i.done));
+  }
+  if (!s.dayKinds) s.dayKinds = {};
   if (!THEMES[s.theme]) s.theme = 'blue';
   s.v = 3;
   return s;
@@ -337,10 +351,13 @@ function autoFill(ws) {
   save();
 }
 
-function dayKind(k) {
-  if (state.template[k].some(t => /büro/i.test(t))) return ['buero', 'Büro'];
-  if (k >= 5) return ['we', 'Wochenende'];
-  return ['home', 'Home'];
+function defaultKind(ds) { const k = wdIdx(parse(ds)); return k >= 5 ? 'we' : (state.officeDays.includes(k) ? 'buero' : 'home'); }
+function dayKind(ds) { return state.dayKinds[ds] || defaultKind(ds); }
+function cycleKind(ds) {
+  const order = wdIdx(parse(ds)) >= 5 ? ['we', 'buero', 'home', 'frei'] : ['buero', 'home', 'frei'];
+  const next = order[(order.indexOf(dayKind(ds)) + 1) % order.length];
+  if (next === defaultKind(ds)) delete state.dayKinds[ds]; else state.dayKinds[ds] = next;
+  save(); render();
 }
 
 /* ================= Eingabe verstehen ================= */
@@ -431,7 +448,7 @@ function render() {
 
   if (v === 'today') {
     $('h1').textContent = 'Heute';
-    $('h2').textContent = WDL[wdIdx(t)] + ', ' + t.getDate() + '. ' + MON[t.getMonth()] + ' · KW ' + isoWeek(t);
+    $('h2').textContent = WDL[wdIdx(t)] + ', ' + t.getDate() + '. ' + MON[t.getMonth()] + ' · KW ' + isoWeek(t) + ' · ' + KINDS[dayKind(iso(t))];
     out.push(rulesSection());
     const od = overdueItems();
     if (od.length) out.push(section({ title: 'Überfällig', right: od.length + ' offen', items: od, cls: 'overdue', mode: 'list' }));
@@ -491,10 +508,10 @@ const byDate = (a, b) => a.date.localeCompare(b.date) || sortItems(a, b);
 const overdueItems = () => state.items.filter(i => !i.done && !i.auto && i.date && i.date < tIso()).sort(byDate);
 
 function daySection(d, prefix) {
-  const ds = iso(d), k = wdIdx(d), [kc, kl] = dayKind(k), ts = tIso();
+  const ds = iso(d), k = wdIdx(d), kc = dayKind(ds), kl = KINDS[kc], ts = tIso();
   const items = state.items.filter(i => i.date === ds).sort(sortItems);
   const cls = ['k-' + kc, ds === ts && state.view === 'week' ? 'today' : '', ds < ts ? 'past' : ''].join(' ');
-  return section({ title: prefix + WD[k], sub: fmtShort(d), items, drop: { date: ds }, cls, countOpen: true, kind: [kc, kl], id: 'd-' + ds });
+  return section({ title: prefix + WD[k], sub: fmtShort(d), items, drop: { date: ds }, cls, countOpen: true, kind: [kc, kl, ds], id: 'd-' + ds });
 }
 
 function section(o) {
@@ -505,7 +522,7 @@ function section(o) {
   if (o.group) { const dot = el('span', 'gdot'); dot.style.background = o.group.color; h.append(dot); }
   h.append(el('span', 't', o.title));
   if (o.sub) h.append(el('span', 's', o.sub));
-  if (o.kind) h.append(el('span', 'dtype dt-' + o.kind[0], o.kind[1]));
+  if (o.kind) { const kb = el('button', 'dtype dt-' + o.kind[0], o.kind[1] + ' ▾'); kb.title = 'Tippen zum Ändern'; kb.onclick = e => { e.stopPropagation(); cycleKind(o.kind[2]); }; h.append(kb); }
   if (o.group && o.group.due) {
     const days = Math.round((parse(o.group.due) - today()) / 864e5);
     const b = el('span', 's', 'bis ' + label(o.group.due));
@@ -933,6 +950,12 @@ function openSettings() {
     b.append(sw, document.createTextNode(name));
     b.onclick = () => { state.theme = k; save(); render(); openSettings(); };
     tw.append(b);
+  });
+  const ow = $('sOffice'); ow.replaceChildren();
+  WD.slice(0, 5).forEach((n, k) => {
+    const c = el('button', 'chip' + (state.officeDays.includes(k) ? ' on' : ''), n);
+    c.onclick = () => { const i = state.officeDays.indexOf(k); if (i >= 0) state.officeDays.splice(i, 1); else state.officeDays.push(k); save(); render(); openSettings(); };
+    ow.append(c);
   });
   if (!$('setSheet').classList.contains('show')) {
     $('sRules').value = state.rules.map(r => r.text).join('\n');
