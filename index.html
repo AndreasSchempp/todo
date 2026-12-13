@@ -79,7 +79,7 @@
     padding: 9px 6px 9px 2px; min-height: 50px; }
   li.timed .fg { background: color-mix(in srgb, var(--term) 8%, var(--card)); }
   li.imp .fg { box-shadow: inset 3px 0 0 var(--star); }
-  .grip { flex: none; width: 24px; align-self: stretch; display: grid; place-items: center; color: var(--muted);
+  .grip { flex: none; width: 40px; margin-right: -8px; align-self: stretch; display: grid; place-items: center; color: var(--muted);
     opacity: .45; touch-action: none; cursor: grab; font-size: 15px; letter-spacing: -3px; }
   .chk { flex: none; width: 24px; height: 24px; border-radius: 50%; border: 2px solid var(--muted);
     background: none; padding: 0; cursor: pointer; display: grid; place-items: center; }
@@ -88,6 +88,7 @@
     border-width: 0 2.5px 2.5px 0; transform: translateY(-1px) rotate(45deg); }
   .time { flex: none; font-size: 13px; font-weight: 600; color: var(--term); font-variant-numeric: tabular-nums;
     background: color-mix(in srgb, var(--term) 18%, transparent); border-radius: 6px; padding: 1px 6px; }
+  .fg { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
   .txt { flex: 1; min-width: 0; word-wrap: break-word; cursor: pointer; }
   .txt small { display: block; font-size: 13px; color: var(--muted); }
   li.imp .txt { font-weight: 600; }
@@ -700,7 +701,7 @@ function row(item, mode) {
   bg.append(el('span', 'l', item.done ? '↺ Wieder offen' : '✓ Erledigt'), rr);
   const fg = el('div', 'fg');
   const grip = el('span', 'grip', '⋮⋮');
-  if (mode === 'normal') grip.onpointerdown = e => startDrag(e, item, li);
+  if (mode === 'normal') { grip.onpointerdown = e => startDrag(e, item, li); li.dataset.dragok = '1'; }
   else grip.style.visibility = 'hidden';
   const chk = el('button', 'chk');
   chk.setAttribute('aria-label', item.done ? 'Wieder öffnen' : 'Erledigt');
@@ -848,14 +849,21 @@ function removeItems(list, msg) {
 
 /* Wischen */
 function attachSwipe(li, fg, item) {
-  let sx = 0, sy = 0, dx = 0, phase = 0, pid = null;
+  let sx = 0, sy = 0, dx = 0, phase = 0, pid = null, lp = null;
   fg.addEventListener('pointerdown', e => {
     if (e.target.closest('.grip,.chk,.star,.quick') || drag) return;
     sx = e.clientX; sy = e.clientY; dx = 0; phase = 1; pid = e.pointerId;
+    clearTimeout(lp);
+    if (li.dataset.dragok) lp = setTimeout(() => {
+      if (phase !== 1) return;
+      phase = 0;
+      beginDrag(sx, sy, item, li);
+    }, 380);
   });
   fg.addEventListener('pointermove', e => {
     if (!phase || e.pointerId !== pid) return;
     const mx = e.clientX - sx, my = e.clientY - sy;
+    if (Math.abs(mx) > 8 || Math.abs(my) > 8) clearTimeout(lp);
     if (phase === 1) {
       if (Math.abs(my) > 10 && Math.abs(my) > Math.abs(mx)) { phase = 0; return; }
       if (Math.abs(mx) < 12) return;
@@ -874,6 +882,7 @@ function attachSwipe(li, fg, item) {
     setTimeout(() => { fg.style.transition = ''; li.classList.remove('sw-r', 'sw-l', 'sw-go', 'sw-del'); }, 160);
   };
   fg.addEventListener('pointerup', () => {
+    clearTimeout(lp);
     if (phase === 2) {
       suppressClick = Date.now();
       const d = dx; reset();
@@ -883,13 +892,16 @@ function attachSwipe(li, fg, item) {
     }
     phase = 0;
   });
-  fg.addEventListener('pointercancel', () => { if (phase === 2) reset(); phase = 0; });
+  fg.addEventListener('pointercancel', () => { clearTimeout(lp); if (phase === 2) reset(); phase = 0; });
 }
 
 /* Ziehen */
 let drag = null;
 function startDrag(e, item, li) {
   e.preventDefault();
+  beginDrag(e.clientX, e.clientY, item, li);
+}
+function beginDrag(x, y, item, li) {
   const r = li.getBoundingClientRect();
   const ghost = li.cloneNode(true);
   ghost.classList.add('ghost');
@@ -897,12 +909,8 @@ function startDrag(e, item, li) {
   document.body.append(ghost);
   document.body.classList.add('dragging');
   li.classList.add('dragsrc');
-  drag = { item, li, ghost, mark: el('div', 'dropmark'), offY: e.clientY - r.top, sec: null, before: null, y: e.clientY, x: e.clientX };
-  const grip = e.currentTarget;
-  try { grip.setPointerCapture(e.pointerId); } catch (err) {}
-  grip.onpointermove = ev => { if (!drag) return; drag.x = ev.clientX; drag.y = ev.clientY; moveDrag(); };
-  grip.onpointerup = () => endDrag(true);
-  grip.onpointercancel = () => endDrag(false);
+  drag = { item, li, ghost, mark: el('div', 'dropmark'), offY: y - r.top, sec: null, before: null, y, x };
+  moveDrag();
   drag.timer = setInterval(() => {
     if (!drag) return;
     if (drag.y < 150) { scrollBy(0, -10); moveDrag(); }
@@ -910,6 +918,13 @@ function startDrag(e, item, li) {
   }, 16);
   if (navigator.vibrate) navigator.vibrate(15);
 }
+// Während des Ziehens: Bewegung global verfolgen, Scrollen des Browsers unterdrücken
+addEventListener('pointermove', ev => { if (!drag) return; drag.x = ev.clientX; drag.y = ev.clientY; moveDrag(); });
+addEventListener('pointerup', () => { if (drag) endDrag(true); });
+addEventListener('pointercancel', () => { if (drag) endDrag(true); });
+document.addEventListener('touchmove', ev => { if (drag || pressing) ev.preventDefault(); }, { passive: false });
+document.addEventListener('contextmenu', ev => { if (drag || pressing) ev.preventDefault(); });
+let pressing = false;
 function moveDrag() {
   const d = drag;
   d.ghost.style.top = (d.y - d.offY) + 'px';
@@ -931,6 +946,7 @@ function endDrag(ok) {
   const d = drag;
   if (!d) return;
   clearInterval(d.timer);
+  suppressClick = Date.now();
   d.ghost.remove(); d.mark.remove();
   document.body.classList.remove('dragging');
   document.querySelectorAll('section.droptarget').forEach(s => s.classList.remove('droptarget'));
