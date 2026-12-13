@@ -71,10 +71,13 @@
     padding: 0 18px; font-size: 14px; font-weight: 600; color: #fff; }
   .swbg > span { opacity: 0; }
   li.sw-r .swbg { background: #2e8a58; } li.sw-r .swbg .l { opacity: 1; }
-  li.sw-l .swbg { background: #3d5bb0; } li.sw-l .swbg .r { opacity: 1; }
   li.sw-go .swbg { filter: brightness(1.3); }
-  li.sw-del .swbg { background: #c0392b; filter: none; }
-  .swbg .r .del { display: none; } li.sw-del .swbg .r .mv { display: none; } li.sw-del .swbg .r .del { display: inline; }
+  .acts { position: absolute; top: 0; bottom: 0; right: 0; display: flex; visibility: hidden; }
+  li.sw-l .acts, li.open .acts { visibility: visible; }
+  .acts button { width: 76px; border: 0; color: #fff; font-size: 12px; font-weight: 600; cursor: pointer;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; padding: 0 4px; }
+  .acts b { font-size: 18px; font-weight: 400; }
+  .a-mv { background: #3d5bb0; } .a-dt { background: #6a55a8; } .a-del { background: #c0392b; }
   .fg { position: relative; background: var(--card); display: flex; align-items: center; gap: 9px;
     padding: 9px 6px 9px 2px; min-height: 50px; }
   li.timed .fg { background: color-mix(in srgb, var(--term) 8%, var(--card)); }
@@ -583,6 +586,7 @@ let suppressClick = 0;
 
 function render() {
   if (drag) return;
+  openRow = null;
   document.documentElement.dataset.theme = state.theme;
   $('themeColor').content = THEMES[state.theme][1];
   const v = state.view, t = today();
@@ -723,8 +727,12 @@ function row(item, mode) {
   const li = el('li', [item.done ? 'done' : '', item.star ? 'imp' : '', item.time ? 'timed' : ''].join(' '));
   li.dataset.id = item.id;
   const bg = el('div', 'swbg');
-  const rr = el('span', 'r'); rr.append(el('span', 'mv', '→ ' + label(postponeTarget(item))), el('span', 'del', '🗑 Löschen'));
-  bg.append(el('span', 'l', item.done ? '↺ Wieder offen' : '✓ Erledigt'), rr);
+  bg.append(el('span', 'l', item.done ? '↺ Wieder offen' : '✓ Erledigt'));
+  const acts = el('div', 'acts');
+  const mkAct = (cls, ico, txt, fn) => { const b = el('button', cls); b.append(el('b', null, ico), el('span', null, txt)); b.onclick = e => { e.stopPropagation(); closeOpenRow(true); fn(); }; acts.append(b); };
+  mkAct('a-mv', '→', label(postponeTarget(item)), () => postpone(item));
+  mkAct('a-dt', '📅', 'Datum…', () => openItem(item));
+  mkAct('a-del', '🗑', 'Löschen', () => removeItems([item], 'Gelöscht: ' + item.text));
   const fg = el('div', 'fg');
   const grip = el('span', 'grip', '⋮⋮');
   if (mode === 'normal') { grip.onpointerdown = e => startDrag(e, item, li); li.dataset.dragok = '1'; }
@@ -749,7 +757,7 @@ function row(item, mode) {
   st.setAttribute('aria-label', 'Wichtig');
   st.onclick = () => { item.star = !item.star; save(); render(); };
   fg.append(st);
-  li.append(bg, fg);
+  li.append(bg, acts, fg);
   attachSwipe(li, fg, item);
   return li;
 }
@@ -874,13 +882,26 @@ function removeItems(list, msg) {
 }
 
 /* Wischen */
+const ACTW = 228; // Breite der Knopfleiste beim Wischen nach links
+let openRow = null;
+function closeOpenRow(instant) {
+  if (!openRow) return;
+  const { li, fg } = openRow; openRow = null;
+  fg.style.transition = instant ? '' : 'transform .18s'; fg.style.transform = '';
+  setTimeout(() => { fg.style.transition = ''; li.classList.remove('open', 'sw-l'); }, instant ? 0 : 190);
+}
+// Tippen irgendwo anders oder Scrollen schließt eine offene Zeile
+document.addEventListener('pointerdown', e => { if (openRow && !openRow.li.contains(e.target)) closeOpenRow(); }, true);
+addEventListener('scroll', () => { if (openRow && !drag) closeOpenRow(); }, { passive: true });
+
 function attachSwipe(li, fg, item) {
-  let sx = 0, sy = 0, dx = 0, phase = 0, pid = null, lp = null;
+  let sx = 0, sy = 0, dx = 0, phase = 0, pid = null, lp = null, base = 0;
   fg.addEventListener('pointerdown', e => {
     if (e.target.closest('.grip,.chk,.star,.quick') || drag) return;
+    base = li.classList.contains('open') ? -ACTW : 0;
     sx = e.clientX; sy = e.clientY; dx = 0; phase = 1; pid = e.pointerId;
     clearTimeout(lp);
-    if (li.dataset.dragok) lp = setTimeout(() => {
+    if (li.dataset.dragok && !base) lp = setTimeout(() => {
       if (phase !== 1) return;
       phase = 0;
       beginDrag(sx, sy, item, li);
@@ -894,31 +915,44 @@ function attachSwipe(li, fg, item) {
       if (Math.abs(my) > 10 && Math.abs(my) > Math.abs(mx)) { phase = 0; return; }
       if (Math.abs(mx) < 12) return;
       phase = 2; try { fg.setPointerCapture(pid); } catch (err) {}
+      if (openRow && openRow.li !== li) closeOpenRow();
     }
     dx = mx;
-    fg.style.transform = 'translateX(' + dx + 'px)';
-    li.classList.toggle('sw-r', dx > 0); li.classList.toggle('sw-l', dx < 0);
-    li.classList.toggle('sw-go', Math.abs(dx) > 90);
-    const del = dx < -Math.min(200, fg.offsetWidth * 0.55);
-    if (del && !li.classList.contains('sw-del') && navigator.vibrate) navigator.vibrate(10);
-    li.classList.toggle('sw-del', del);
+    let pos = base + dx;
+    if (base && pos > 0) pos = 0;                         // offene Zeile: nur zuklappen
+    if (pos < -ACTW) pos = -ACTW - (-ACTW - pos) * 0.25;  // Gummiband
+    fg.style.transform = 'translateX(' + pos + 'px)';
+    li.classList.toggle('sw-r', pos > 0); li.classList.toggle('sw-l', pos < 0);
+    li.classList.toggle('sw-go', pos > 90);
   });
-  const reset = () => {
-    fg.style.transition = 'transform .15s'; fg.style.transform = '';
-    setTimeout(() => { fg.style.transition = ''; li.classList.remove('sw-r', 'sw-l', 'sw-go', 'sw-del'); }, 160);
-  };
   fg.addEventListener('pointerup', () => {
     clearTimeout(lp);
     if (phase === 2) {
       suppressClick = Date.now();
-      const d = dx; reset();
-      if (d > 90) setTimeout(() => toggleDone(item), 120);
-      else if (d < -Math.min(200, fg.offsetWidth * 0.55)) setTimeout(() => removeItems([item], 'Gelöscht: ' + item.text), 120);
-      else if (d < -90) setTimeout(() => postpone(item), 120);
+      const pos = base + dx;
+      fg.style.transition = 'transform .18s';
+      if (!base && pos > 90) {
+        fg.style.transform = '';
+        setTimeout(() => { fg.style.transition = ''; li.classList.remove('sw-r', 'sw-go'); toggleDone(item); }, 150);
+      } else if (pos < -ACTW / 3) {
+        fg.style.transform = 'translateX(' + -ACTW + 'px)';
+        li.classList.add('open'); openRow = { li, fg };
+        setTimeout(() => { fg.style.transition = ''; }, 190);
+      } else {
+        fg.style.transform = '';
+        if (openRow && openRow.li === li) openRow = null;
+        setTimeout(() => { fg.style.transition = ''; li.classList.remove('sw-r', 'sw-l', 'sw-go', 'open'); }, 190);
+      }
+    } else if (phase === 1 && base) {      // Tippen auf offene Zeile = zuklappen
+      suppressClick = Date.now(); closeOpenRow();
     }
     phase = 0;
   });
-  fg.addEventListener('pointercancel', () => { clearTimeout(lp); if (phase === 2) reset(); phase = 0; });
+  fg.addEventListener('pointercancel', () => {
+    clearTimeout(lp);
+    if (phase === 2 && !li.classList.contains('open')) { fg.style.transform = ''; li.classList.remove('sw-r', 'sw-l', 'sw-go'); }
+    phase = 0;
+  });
 }
 
 /* Ziehen */
