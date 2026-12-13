@@ -115,6 +115,14 @@
   .newGroup { width: 100%; margin-top: 18px; border: 1px dashed var(--line); background: none; color: var(--muted);
     border-radius: 14px; padding: 12px; cursor: pointer; font-size: 15px; }
 
+  .weekSep { margin: 34px -14px 0; padding: 14px 18px; background: color-mix(in srgb, var(--accent) 16%, var(--bg));
+    border-top: 2px solid var(--accent); border-bottom: 1px solid var(--line); }
+  .weekSep .k { font-size: 22px; font-weight: 700; color: var(--accent); letter-spacing: -0.3px; }
+  .weekSep .r { font-size: 14px; color: var(--muted); }
+  .loadMore { text-align: center; color: var(--muted); font-size: 13px; padding: 26px 0 10px; }
+  .title.pulse h1 { animation: pulse .6s ease; }
+  @keyframes pulse { 0% { color: var(--accent); transform: scale(1.08); } 100% { color: var(--ink); transform: scale(1); } }
+  h1 { transform-origin: left center; }
   .hint { text-align: center; color: var(--muted); font-size: 12px; margin-top: 26px; line-height: 1.6; }
 
   /* Schnelleingabe */
@@ -509,6 +517,44 @@ function describe(p) {
 
 /* ================= Anzeige ================= */
 let weekStart = monday(today());
+let weeksShown = 2, moreObs = null, titleWs = null;
+function rangeText(ws) {
+  const end = addDays(ws, 6);
+  return ws.getDate() + '. ' + (ws.getMonth() !== end.getMonth() ? MON[ws.getMonth()] + ' ' : '') + '– ' + end.getDate() + '. ' + MON[end.getMonth()] + ' ' + end.getFullYear();
+}
+function weekRel(ws) {
+  const diff = Math.round((ws - monday(today())) / (7 * 864e5));
+  return diff === 0 ? 'diese Woche' : diff === 1 ? 'nächste Woche' : diff === -1 ? 'letzte Woche' : (diff > 0 ? 'in ' + diff + ' Wochen' : 'vor ' + -diff + ' Wochen');
+}
+function setWeekTitle(ws, pulse) {
+  const isCur = iso(ws) === iso(monday(today()));
+  $('h1').textContent = 'KW ' + isoWeek(ws) + (isCur ? '' : ' ↺');
+  $('h2').textContent = rangeText(ws) + ' · ' + weekRel(ws);
+  if (pulse && titleWs && iso(titleWs) !== iso(ws)) {
+    const tt = $('title'); tt.classList.remove('pulse'); void tt.offsetWidth; tt.classList.add('pulse');
+    if (navigator.vibrate) navigator.vibrate(8);
+  }
+  titleWs = ws;
+}
+function weekSep(ws) {
+  const d = el('div', 'weekSep');
+  d.dataset.ws = iso(ws);
+  d.append(el('div', 'k', 'KW ' + isoWeek(ws)), el('div', 'r', rangeText(ws) + ' · ' + weekRel(ws)));
+  return d;
+}
+// Kopfzeile zeigt beim Scrollen die Woche, in der man gerade ist
+let scrollTick = false;
+addEventListener('scroll', () => {
+  if (scrollTick || state.view !== 'week') return;
+  scrollTick = true;
+  requestAnimationFrame(() => {
+    scrollTick = false;
+    const top = document.querySelector('header').getBoundingClientRect().bottom + 20;
+    let cur = weekStart;
+    document.querySelectorAll('.weekSep').forEach(sep => { if (sep.getBoundingClientRect().top < top) cur = parse(sep.dataset.ws); });
+    if (!titleWs || iso(cur) !== iso(titleWs)) setWeekTitle(cur, true);
+  });
+}, { passive: true });
 let ruleDay = 0; // 0 = heute, -1 = gestern
 let suppressClick = 0;
 
@@ -539,25 +585,38 @@ function render() {
   }
 
   if (v === 'week') {
-    autoFill(weekStart);
-    const end = addDays(weekStart, 6), isCur = iso(weekStart) === iso(monday(t));
-    $('h1').textContent = 'KW ' + isoWeek(weekStart) + (isCur ? '' : ' ↺');
-    $('h2').textContent = weekStart.getDate() + '. ' + (weekStart.getMonth() !== end.getMonth() ? MON[weekStart.getMonth()] + ' ' : '')
-      + '– ' + end.getDate() + '. ' + MON[end.getMonth()] + ' ' + end.getFullYear();
+    const ts = tIso(), isCur = iso(weekStart) === iso(monday(t));
+    setWeekTitle(titleWs || weekStart);
     if (isCur) { const od = overdueItems(); if (od.length) out.push(section({ title: 'Überfällig', right: od.length + ' offen', items: od, cls: 'overdue', mode: 'list' })); }
-    const ts = tIso();
-    let past = 0;
-    for (let k = 0; k < 7; k++) {
-      const d = addDays(weekStart, k);
-      if (iso(d) < ts && !state.showPast) { past++; continue; }
-      out.push(daySection(d, ''));
+    let lastEnd = weekStart;
+    for (let w = 0; w < weeksShown; w++) {
+      const ws = addDays(weekStart, 7 * w);
+      autoFill(ws);
+      lastEnd = addDays(ws, 6);
+      if (w > 0) out.push(weekSep(ws));
+      let past = 0;
+      for (let k = 0; k < 7; k++) {
+        const d = addDays(ws, k);
+        if (iso(d) < ts && !state.showPast) { past++; continue; }
+        out.push(daySection(d, ''));
+      }
+      if (w === 0 && (past || (state.showPast && ts > iso(ws)))) {
+        const tg = el('button', 'newGroup', state.showPast ? 'Vergangene Tage ausblenden' : past + ' vergangene ' + (past === 1 ? 'Tag' : 'Tage') + ' anzeigen');
+        tg.onclick = () => { state.showPast = !state.showPast; save(); render(); };
+        if (state.showPast) out.push(tg); else out.splice(isCur && overdueItems().length ? 1 : 0, 0, tg);
+      }
     }
-    if (past || (state.showPast && ts > iso(weekStart))) {
-      const tg = el('button', 'newGroup', state.showPast ? 'Vergangene Tage ausblenden' : past + ' vergangene ' + (past === 1 ? 'Tag' : 'Tage') + ' anzeigen');
-      tg.onclick = () => { state.showPast = !state.showPast; save(); render(); };
-      if (state.showPast) out.push(tg); else out.splice(isCur && overdueItems().length ? 1 : 0, 0, tg);
-    }
-    const ahead = state.items.filter(i => i.star && !i.done && i.date && i.date > iso(end)).sort(byDate);
+    // Weiter nach unten scrollen lädt die nächste Woche
+    const more = el('div', 'loadMore', '↓ weiter scrollen: KW ' + isoWeek(addDays(lastEnd, 1)));
+    out.push(more);
+    setTimeout(() => {
+      if (moreObs) moreObs.disconnect();
+      moreObs = new IntersectionObserver(es => {
+        if (es.some(e => e.isIntersecting) && weeksShown < 26 && state.view === 'week' && !drag) { moreObs.disconnect(); weeksShown++; const y = scrollY; render(); scrollTo(0, y); }
+      }, { rootMargin: '0px 0px 250px 0px' });
+      moreObs.observe(more);
+    }, 50);
+    const ahead = state.items.filter(i => i.star && !i.done && i.date && i.date > iso(lastEnd)).sort(byDate);
     if (ahead.length) out.push(section({ title: '★ Wichtig demnächst', right: ahead.length + '', items: ahead, cls: 'preview', mode: 'list' }));
   }
 
@@ -1107,12 +1166,13 @@ $('tabs').onclick = e => {
   const v = e.target.dataset && e.target.dataset.v;
   if (!v) return;
   if (v === 'week' && state.view === 'week') weekStart = monday(today());
+  weeksShown = 2; titleWs = null;
   state.view = v; save(); render(); scrollTo(0, 0);
   if (v === 'week' && iso(weekStart) === iso(monday(today()))) scrollToToday();
 };
-$('prev').onclick = () => { weekStart = addDays(weekStart, -7); render(); scrollTo(0, 0); };
-$('next').onclick = () => { weekStart = addDays(weekStart, 7); render(); scrollTo(0, 0); };
-$('title').onclick = () => { if (state.view === 'week') { weekStart = monday(today()); render(); scrollToToday(); } };
+$('prev').onclick = () => { weekStart = addDays(weekStart, -7); weeksShown = 2; titleWs = null; render(); scrollTo(0, 0); };
+$('next').onclick = () => { weekStart = addDays(weekStart, 7); weeksShown = 2; titleWs = null; render(); scrollTo(0, 0); };
+$('title').onclick = () => { if (state.view === 'week') { weekStart = monday(today()); weeksShown = 2; titleWs = null; render(); scrollTo(0, 0); scrollToToday(); } };
 function scrollToToday() {
   const e = $('d-' + tIso());
   if (e) scrollTo(0, Math.max(0, e.getBoundingClientRect().top + scrollY - 130));
