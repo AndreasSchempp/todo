@@ -119,12 +119,12 @@
   .newGroup { width: 100%; margin-top: 18px; border: 1px dashed var(--line); background: none; color: var(--muted);
     border-radius: 14px; padding: 12px; cursor: pointer; font-size: 15px; }
 
-  .weekSep { margin: 34px -14px 0; padding: 14px 18px; background: color-mix(in srgb, var(--accent) 16%, var(--bg));
-    border-top: 2px solid var(--accent); border-bottom: 1px solid var(--line); }
-  .weekSep.soft { background: none; border-top: 1px solid var(--line); border-bottom: 0; }
-  .weekSep.soft .k { color: var(--muted); font-size: 17px; }
-  .weekSep .k { font-size: 22px; font-weight: 700; color: var(--accent); letter-spacing: -0.3px; }
-  .weekSep .r { font-size: 14px; color: var(--muted); }
+  .weekSep { margin: 22px -14px 0; padding: 6px 18px; display: flex; align-items: baseline; gap: 10px;
+    background: color-mix(in srgb, var(--accent) 14%, var(--bg)); border-top: 2px solid var(--accent); }
+  .weekSep .k { font-size: 16px; font-weight: 700; color: var(--accent); white-space: nowrap; }
+  .weekSep .r { font-size: 13px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .weekSep.soft { background: none; border-top: 1px solid var(--line); }
+  .weekSep.soft .k { color: var(--muted); }
   .loadMore { text-align: center; color: var(--muted); font-size: 13px; padding: 26px 0 10px; }
   .title.pulse h1 { animation: pulse .6s ease; }
   @keyframes pulse { 0% { color: var(--accent); transform: scale(1.08); } 100% { color: var(--ink); transform: scale(1); } }
