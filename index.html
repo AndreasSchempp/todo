@@ -118,6 +118,8 @@
 
   .weekSep { margin: 34px -14px 0; padding: 14px 18px; background: color-mix(in srgb, var(--accent) 16%, var(--bg));
     border-top: 2px solid var(--accent); border-bottom: 1px solid var(--line); }
+  .weekSep.soft { background: none; border-top: 1px solid var(--line); border-bottom: 0; }
+  .weekSep.soft .k { color: var(--muted); font-size: 17px; }
   .weekSep .k { font-size: 22px; font-weight: 700; color: var(--accent); letter-spacing: -0.3px; }
   .weekSep .r { font-size: 14px; color: var(--muted); }
   .loadMore { text-align: center; color: var(--muted); font-size: 13px; padding: 26px 0 10px; }
@@ -518,7 +520,26 @@ function describe(p) {
 
 /* ================= Anzeige ================= */
 let weekStart = monday(today());
-let weeksShown = 2, moreObs = null, titleWs = null;
+let weeksShown = 2, moreObs = null, titleWs = null, daysAhead = 9;
+function moreSentinel(text, grow) {
+  const more = el('div', 'loadMore', text), view = state.view;
+  setTimeout(() => {
+    if (moreObs) moreObs.disconnect();
+    moreObs = new IntersectionObserver(es => {
+      if (!es.some(e => e.isIntersecting) || state.view !== view || drag || weeksShown > 26 || daysAhead > 190) return;
+      moreObs.disconnect(); grow(); const y = scrollY; render(); scrollTo(0, y);
+    }, { rootMargin: '0px 0px 250px 0px' });
+    moreObs.observe(more);
+  }, 50);
+  return more;
+}
+function setTodayTitle(pulse) {
+  const t = today();
+  $('h1').textContent = 'Heute';
+  $('h2').textContent = WDL[wdIdx(t)] + ', ' + t.getDate() + '. ' + MON[t.getMonth()] + ' · KW ' + isoWeek(t) + ' · ' + kindLabel(dayKind(iso(t)), iso(t));
+  if (pulse && titleWs) { const tt = $('title'); tt.classList.remove('pulse'); void tt.offsetWidth; tt.classList.add('pulse'); }
+  titleWs = null;
+}
 function rangeText(ws) {
   const end = addDays(ws, 6);
   return ws.getDate() + '. ' + (ws.getMonth() !== end.getMonth() ? MON[ws.getMonth()] + ' ' : '') + '– ' + end.getDate() + '. ' + MON[end.getMonth()] + ' ' + end.getFullYear();
@@ -546,13 +567,14 @@ function weekSep(ws) {
 // Kopfzeile zeigt beim Scrollen die Woche, in der man gerade ist
 let scrollTick = false;
 addEventListener('scroll', () => {
-  if (scrollTick || state.view !== 'week') return;
+  if (scrollTick || state.view === 'some') return;
   scrollTick = true;
   requestAnimationFrame(() => {
     scrollTick = false;
     const top = document.querySelector('header').getBoundingClientRect().bottom + 20;
-    let cur = weekStart;
-    document.querySelectorAll('.weekSep').forEach(sep => { if (sep.getBoundingClientRect().top < top) cur = parse(sep.dataset.ws); });
+    let cur = state.view === 'week' ? weekStart : null;
+    document.querySelectorAll('.weekSep[data-ws]').forEach(sep => { if (sep.getBoundingClientRect().top < top) cur = parse(sep.dataset.ws); });
+    if (!cur) { if (titleWs) setTodayTitle(true); return; }
     if (!titleWs || iso(cur) !== iso(titleWs)) setWeekTitle(cur, true);
   });
 }, { passive: true });
@@ -571,18 +593,30 @@ function render() {
   const out = [];
 
   if (v === 'today') {
-    $('h1').textContent = 'Heute';
-    $('h2').textContent = WDL[wdIdx(t)] + ', ' + t.getDate() + '. ' + MON[t.getMonth()] + ' · KW ' + isoWeek(t) + ' · ' + kindLabel(dayKind(iso(t)), iso(t));
+    if (titleWs) setWeekTitle(titleWs); else setTodayTitle();
     const od = overdueItems();
     if (od.length) out.push(section({ title: 'Überfällig', right: od.length + ' offen', items: od, cls: 'overdue', mode: 'list' }));
     const dl = deadlineSection(14);
     if (dl) out.push(dl);
     out.push(daySection(t, 'Heute · '));
+    if (wdIdx(addDays(t, 1)) === 0) out.push(weekSep(addDays(t, 1)));
     out.push(daySection(addDays(t, 1), 'Morgen · '));
     const ahead = state.items.filter(i => i.star && !i.done && i.date && i.date > iso(addDays(t, 1))).sort(byDate);
     if (ahead.length) out.push(section({ title: '★ Wichtig demnächst', right: ahead.length + '', items: ahead, cls: 'preview', mode: 'list' }));
     const someStar = state.items.filter(i => i.star && !i.done && !i.date).sort(sortItems);
     if (someStar.length) out.push(section({ title: '★ Wichtig ohne Tag', right: someStar.length + '', items: someStar, cls: 'preview', mode: 'list' }));
+    // weiter nach unten: die folgenden Tage, mit Trennern bei jeder neuen Woche
+    const first = addDays(t, 2);
+    if (wdIdx(first) !== 0) {
+      if (iso(monday(first)) === iso(monday(t))) { const h = el('div', 'weekSep soft'); h.append(el('div', 'k', 'Weitere Tage'), el('div', 'r', 'Rest dieser Woche')); out.push(h); }
+      else if (iso(monday(first)) !== iso(monday(addDays(t, 1)))) out.push(weekSep(monday(first)));
+    }
+    for (let k = 2; k < daysAhead; k++) {
+      const d = addDays(t, k);
+      if (wdIdx(d) === 0) { autoFill(d); out.push(weekSep(d)); }
+      out.push(daySection(d, ''));
+    }
+    out.push(moreSentinel('↓ weiter scrollen', () => { daysAhead += 7; }));
   }
 
   if (v === 'week') {
@@ -608,15 +642,7 @@ function render() {
       }
     }
     // Weiter nach unten scrollen lädt die nächste Woche
-    const more = el('div', 'loadMore', '↓ weiter scrollen: KW ' + isoWeek(addDays(lastEnd, 1)));
-    out.push(more);
-    setTimeout(() => {
-      if (moreObs) moreObs.disconnect();
-      moreObs = new IntersectionObserver(es => {
-        if (es.some(e => e.isIntersecting) && weeksShown < 26 && state.view === 'week' && !drag) { moreObs.disconnect(); weeksShown++; const y = scrollY; render(); scrollTo(0, y); }
-      }, { rootMargin: '0px 0px 250px 0px' });
-      moreObs.observe(more);
-    }, 50);
+    out.push(moreSentinel('↓ weiter scrollen: KW ' + isoWeek(addDays(lastEnd, 1)), () => { weeksShown++; }));
     const ahead = state.items.filter(i => i.star && !i.done && i.date && i.date > iso(lastEnd)).sort(byDate);
     if (ahead.length) out.push(section({ title: '★ Wichtig demnächst', right: ahead.length + '', items: ahead, cls: 'preview', mode: 'list' }));
   }
@@ -1182,7 +1208,7 @@ $('tabs').onclick = e => {
   const v = e.target.dataset && e.target.dataset.v;
   if (!v) return;
   if (v === 'week' && state.view === 'week') weekStart = monday(today());
-  weeksShown = 2; titleWs = null;
+  weeksShown = 2; daysAhead = 9; titleWs = null;
   state.view = v; save(); render(); scrollTo(0, 0);
   if (v === 'week' && iso(weekStart) === iso(monday(today()))) scrollToToday();
 };
