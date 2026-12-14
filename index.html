@@ -249,11 +249,13 @@
 <!-- Tagesart / Ort -->
 <div class="sheet" id="kindSheet">
   <h2 id="kTitle"></h2>
-  <div class="lbl">Für mehrere Tage? Zuerst Enddatum wählen (optional)</div>
+  <div class="lbl">Bis (optional, für mehrere Tage)</div>
   <div class="chips"><input type="date" id="kUntil"></div>
-  <div class="lbl">Tagesart / Ort</div>
+  <div class="lbl">Tagesart</div>
   <div class="chips" id="kOpts"></div>
-  <div class="actions"><button class="btnOk" id="kCancel">Abbrechen</button></div>
+  <div class="lbl">Ort</div>
+  <div class="chips" id="kPlaces"></div>
+  <div class="actions"><button class="btnDel" id="kCancel">Abbrechen</button><button class="btnOk" id="kOk">Übernehmen</button></div>
 </div>
 
 <!-- Block verschieben -->
@@ -309,7 +311,8 @@ const DEFAULT_TEMPLATE = [
   ['Blackroll', 'Rolle', '30 Min Putzen', 'Freunde treffen', 'Zeit für mich'],
   ['Essensplanung', 'Kochen', 'Netflix'], ['Rolle', 'Putzen', 'Lesen oder Zweisamkeit'], ['Rolle', 'Kochen', '20:15 Tatort']
 ];
-const KINDS = { buero: 'Büro', home: 'Homeoffice', frei: 'Frei', we: 'Wochenende', schwarzwald: '🌲 Schwarzwald', kirchheim: '🏡 Kirchheim', urlaub: '🌴 Urlaub' };
+const KINDS = { buero: 'Büro', home: 'Homeoffice', frei: 'Frei', urlaub: '🌴 Urlaub', we: 'Wochenende' };
+const PLACES = { schwarzwald: '🌲 Schwarzwald', kirchheim: '🏡 Kirchheim' };
 const CATS = {
   telefon:    ['📞', 'Anrufen',    '#7fd1ae', /(anrufen|telefonier|\bcall\b|zurückrufen|rückruf)/i],
   nachricht:  ['✉️', 'Schreiben',  '#a9c1ff', /(antworten|schreiben|e-?mail|nachricht|whatsapp|\bmail\b)/i],
@@ -403,6 +406,10 @@ function load(obj) {
     s.items = s.items.filter(i => !(i.auto && /^büro$/i.test(i.text.trim()) && !i.done));
   }
   if (!s.dayKinds) s.dayKinds = {};
+  if (!s.dayPlaces) {   // Ort ist unabhängig von der Tagesart (z. B. Homeoffice in Kirchheim)
+    s.dayPlaces = {};
+    Object.keys(s.dayKinds).forEach(ds => { const k = s.dayKinds[ds]; if (k === 'schwarzwald' || k === 'kirchheim') { s.dayPlaces[ds] = k; delete s.dayKinds[ds]; } });
+  }
   if (!s.freeOrder) {
     const byDate = {};
     s.items.filter(i => i.date).forEach(i => (byDate[i.date] = byDate[i.date] || []).push(i));
@@ -516,33 +523,45 @@ function kindLabel(kc, ds) { return kc === 'feiertag' ? '🎉 ' + holiday(ds) : 
 function defaultKind(ds) {
   if (holiday(ds)) return 'feiertag'; const k = wdIdx(parse(ds)); return k >= 5 ? 'we' : (state.officeDays.includes(k) ? 'buero' : 'home'); }
 function dayKind(ds) { return state.dayKinds[ds] || defaultKind(ds); }
-let kindDay = null;
+let kindDay = null, kSel = null, pSel = null;
+const dayPlace = ds => state.dayPlaces[ds] || null;
 function openKind(ds) {
-  kindDay = ds;
-  $('kTitle').textContent = 'Tagesart · ' + WDL[wdIdx(parse(ds))] + ' ' + fmtShort(parse(ds));
+  kindDay = ds; kSel = dayKind(ds); pSel = dayPlace(ds);
+  $('kTitle').textContent = WDL[wdIdx(parse(ds))] + ' ' + fmtShort(parse(ds));
   $('kUntil').value = ''; $('kUntil').min = ds;
-  const w = $('kOpts'); w.replaceChildren();
-  const cur = dayKind(ds), def = defaultKind(ds);
-  const opts = ['buero', 'home', 'frei', 'schwarzwald', 'kirchheim', 'urlaub'];
-  if (holiday(ds)) opts.unshift('feiertag'); else if (wdIdx(parse(ds)) >= 5) opts.unshift('we');
-  opts.forEach(k => {
-    const c = el('button', 'chip' + (cur === k ? ' on' : ''), kindLabel(k, ds) + (k === def ? ' (Standard)' : ''));
-    c.onclick = () => setKindRange(k);
-    w.append(c);
-  });
+  renderKind();
   showSheet('kindSheet');
 }
-function setKindRange(k) {
+function renderKind() {
+  const ds = kindDay, def = defaultKind(ds);
+  const opts = ['buero', 'home', 'frei', 'urlaub'];
+  if (holiday(ds)) opts.unshift('feiertag'); else if (wdIdx(parse(ds)) >= 5) opts.unshift('we');
+  const w = $('kOpts'); w.replaceChildren();
+  opts.forEach(k => {
+    const c = el('button', 'chip' + (kSel === k ? ' on' : ''), kindLabel(k, ds) + (k === def ? ' (Standard)' : ''));
+    c.onclick = () => { kSel = k; renderKind(); };
+    w.append(c);
+  });
+  const pw = $('kPlaces'); pw.replaceChildren();
+  [[null, '🏙️ Zuhause (Standard)'], ...Object.entries(PLACES)].forEach(([k, l]) => {
+    const c = el('button', 'chip' + (pSel === k ? ' on' : ''), l);
+    c.onclick = () => { pSel = k; renderKind(); };
+    pw.append(c);
+  });
+}
+$('kOk').onclick = () => {
   const from = parse(kindDay), until = $('kUntil').value && $('kUntil').value > kindDay ? parse($('kUntil').value) : from;
   for (let d = from; d <= until; d = addDays(d, 1)) {
     const ds = iso(d);
-    // Orte/Urlaub gelten für jeden Tag im Zeitraum; Büro/Home nur an Werktagen ohne Feiertag
-    let kk = k;
-    if ((k === 'buero' || k === 'home') && d > from && (wdIdx(d) >= 5 || holiday(ds))) continue;
-    if (kk === defaultKind(ds)) delete state.dayKinds[ds]; else state.dayKinds[ds] = kk;
+    if (pSel) state.dayPlaces[ds] = pSel; else delete state.dayPlaces[ds];
+    // Büro/Homeoffice im Zeitraum nur an Werktagen ohne Feiertag; Frei/Urlaub an allen Tagen
+    let k = kSel;
+    if (d > from && (wdIdx(d) >= 5 || holiday(ds)) && k !== 'urlaub') k = defaultKind(ds);
+    if ((k === 'we' || k === 'feiertag') && k !== defaultKind(ds)) k = defaultKind(ds);
+    if (k === defaultKind(ds)) delete state.dayKinds[ds]; else state.dayKinds[ds] = k;
   }
   kindDay = null; save(); hideSheets(); render();
-}
+};
 $('kCancel').onclick = () => { kindDay = null; hideSheets(); };
 function cycleKind(ds) {
   const order = holiday(ds) ? ['feiertag', 'buero', 'home'] : wdIdx(parse(ds)) >= 5 ? ['we', 'buero', 'home', 'frei'] : ['buero', 'home', 'frei'];
@@ -643,7 +662,7 @@ function moreSentinel(text, grow) {
 function setTodayTitle(pulse) {
   const t = today();
   $('h1').textContent = 'Heute';
-  $('h2').textContent = WDL[wdIdx(t)] + ', ' + t.getDate() + '. ' + MON[t.getMonth()] + ' · KW ' + isoWeek(t) + ' · ' + kindLabel(dayKind(iso(t)), iso(t));
+  $('h2').textContent = WDL[wdIdx(t)] + ', ' + t.getDate() + '. ' + MON[t.getMonth()] + ' · KW ' + isoWeek(t) + ' · ' + kindLabel(dayKind(iso(t)), iso(t)) + (dayPlace(iso(t)) ? ' · ' + PLACES[dayPlace(iso(t))] : '');
   if (pulse && titleWs) { const tt = $('title'); tt.classList.remove('pulse'); void tt.offsetWidth; tt.classList.add('pulse'); }
   titleWs = null;
 }
@@ -775,10 +794,10 @@ const byDate = (a, b) => a.date.localeCompare(b.date) || sortItems(a, b);
 const overdueItems = () => state.items.filter(i => !i.done && !i.auto && i.date && i.date < tIso()).sort(byDate);
 
 function daySection(d, prefix) {
-  const ds = iso(d), k = wdIdx(d), kc = dayKind(ds), kl = kindLabel(kc, ds), ts = tIso();
+  const ds = iso(d), k = wdIdx(d), kc = dayKind(ds), kl = kindLabel(kc, ds), ts = tIso(), pl = dayPlace(ds);
   const items = state.items.filter(i => i.date === ds).sort(sortItems);
   const cls = ['k-' + kc, ds === ts && state.view === 'week' ? 'today' : '', ds < ts ? 'past' : ''].join(' ');
-  return section({ title: prefix + WD[k], sub: fmtShort(d), items, drop: { date: ds }, cls, countOpen: true, kind: [kc, kl, ds], id: 'd-' + ds });
+  return section({ title: prefix + WD[k], sub: fmtShort(d), items, drop: { date: ds }, cls, countOpen: true, kind: [kc, kl, ds, pl], id: 'd-' + ds });
 }
 
 function section(o) {
@@ -789,7 +808,8 @@ function section(o) {
   if (o.group) { const dot = el('span', 'gdot'); dot.style.background = o.group.color; h.append(dot); }
   h.append(el('span', 't', o.title));
   if (o.sub) h.append(el('span', 's', o.sub));
-  if (o.kind) { const kb = el('button', 'dtype dt-' + o.kind[0], o.kind[1] + ' ▾'); kb.title = 'Tippen zum Ändern'; kb.onclick = e => { e.stopPropagation(); openKind(o.kind[2]); }; h.append(kb); }
+  if (o.kind) { const kb = el('button', 'dtype dt-' + o.kind[0], o.kind[1] + ' ▾'); kb.title = 'Tippen zum Ändern'; kb.onclick = e => { e.stopPropagation(); openKind(o.kind[2]); }; h.append(kb);
+    if (o.kind[3]) { const pb = el('button', 'dtype dt-' + o.kind[3], PLACES[o.kind[3]]); pb.onclick = e => { e.stopPropagation(); openKind(o.kind[2]); }; h.append(pb); } }
   if (o.group && o.group.due) {
     const days = Math.round((parse(o.group.due) - today()) / 864e5);
     const b = el('span', 's', 'bis ' + label(o.group.due));
