@@ -32,7 +32,7 @@
   h1 { font-size: 26px; margin: 0; letter-spacing: -0.4px; }
   .sub2 { color: var(--muted); font-size: 14px; }
   .nav:disabled { opacity: .3; }
-  .nav { border: 0; background: var(--card); width: 38px; height: 38px; border-radius: 10px; font-size: 19px; cursor: pointer; flex: none; }
+  .nav { display: grid; place-items: center; border: 0; background: var(--card); width: 38px; height: 38px; border-radius: 10px; font-size: 19px; cursor: pointer; flex: none; }
   .tabs { display: flex; background: var(--card); border-radius: 11px; padding: 3px; margin-top: 10px; }
   .tabs button { flex: 1; border: 0; background: none; padding: 7px 0; border-radius: 8px; font-size: 15px; color: var(--muted); cursor: pointer; }
   .tabs button.on { background: var(--accent); color: var(--onaccent); font-weight: 600; }
@@ -175,6 +175,24 @@
   .head .blk { border: 0; background: none; color: var(--accent); font-size: 13px; padding: 0 0 0 8px; cursor: pointer; white-space: nowrap; }
   #bList { line-height: 1.5; }
   a.chip { text-decoration: none; color: var(--accent); }
+  .subs { list-style: none; margin: 0; padding: 0; background: var(--card); border-radius: 12px; overflow: hidden; }
+  .subs:empty { display: none; }
+  .subs li { display: flex; align-items: center; gap: 10px; padding: 8px 10px; touch-action: auto; }
+  .subs li.d span { color: var(--done); text-decoration: line-through; }
+  .subs span { flex: 1; }
+  .subs .x { border: 0; background: none; color: var(--muted); font-size: 18px; cursor: pointer; }
+  .subs .chk { width: 22px; height: 22px; }
+  .subs li.d .chk { background: var(--accent); border-color: var(--accent); }
+  .subIn { flex: 1; min-width: 140px; font: inherit; font-size: 15px; color: var(--ink); background: var(--card); border: 1px solid var(--line); border-radius: 20px; padding: 6px 12px; outline: none; }
+  .prog { display: inline-block; font-size: 12px; font-weight: 600; color: var(--accent); background: color-mix(in srgb, var(--accent) 16%, transparent); border-radius: 6px; padding: 0 6px; margin-left: 6px; vertical-align: 1px; }
+  .repb { font-size: 12px; margin-left: 5px; opacity: .8; }
+  .banner { margin-top: 14px; background: color-mix(in srgb, var(--star) 14%, var(--card)); border: 1px solid color-mix(in srgb, var(--star) 40%, transparent);
+    border-radius: 14px; padding: 10px 12px; display: flex; align-items: center; gap: 10px; font-size: 14px; }
+  .banner span { flex: 1; }
+  .banner button { border: 0; border-radius: 10px; padding: 7px 10px; font-size: 14px; cursor: pointer; background: var(--accent); color: var(--onaccent); }
+  .banner button.l { background: none; color: var(--muted); padding: 7px 4px; }
+  .searchBox { position: sticky; top: 0; }
+  .searchIn { width: 100%; margin-top: 12px; font: inherit; font-size: 17px; color: var(--ink); background: var(--card); border: 1px solid var(--accent); border-radius: 12px; padding: 11px 13px; outline: none; }
   .chip.on { background: var(--accent); color: var(--onaccent); border-color: var(--accent); }
   .sheet input[type=date], .sheet input[type=time] { font: inherit; font-size: 15px; color: var(--ink);
     background: var(--card); border: 1px solid var(--line); border-radius: 20px; padding: 6px 12px; min-height: 36px; }
@@ -205,6 +223,7 @@
     <button class="nav" id="prev" aria-label="Zurück">‹</button>
     <div class="title" id="title"><h1 id="h1"></h1><div class="sub2" id="h2"></div></div>
     <button class="nav" id="next" aria-label="Weiter">›</button>
+    <button class="nav" id="searchBtn" aria-label="Suche"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21"/></svg></button>
     <button class="nav" id="undoTop" aria-label="Rückgängig" disabled>↶</button>
     <button class="nav" id="setBtn" aria-label="Einstellungen">⚙</button>
   </div>
@@ -236,6 +255,11 @@
   <div class="lbl">Uhrzeit</div>
   <div class="chips" id="eTimeChips"></div>
   <div class="chips" style="margin-top:8px"><input id="eTime" class="timeIn" inputmode="numeric" maxlength="5" placeholder="z. B. 0800" autocomplete="off"><button class="chip" id="eNoTime">ohne</button></div>
+  <div id="eSeries" class="chips" style="margin-top:12px"></div>
+  <div class="lbl">Unterpunkte</div>
+  <ul id="eSubs" class="subs"></ul>
+  <div class="chips" style="margin-top:6px"><input id="eSubIn" class="subIn" placeholder="+ Unterpunkt" enterkeyhint="done" autocomplete="off"><button class="chip" id="eSplit">Aus Text aufteilen</button></div>
+  <div id="eRepBox"><div class="lbl">Wiederholen</div><div class="chips" id="eRep"></div></div>
   <div class="lbl">Notiz</div>
   <textarea id="eNote" rows="2" placeholder="z. B. Route, Link, Details"></textarea>
   <div class="chips" id="eLinks" style="margin-top:6px"></div>
@@ -243,7 +267,7 @@
   <div class="chips" id="eCats"></div>
   <div class="lbl">Gruppe</div>
   <div class="chips" id="eGroups"></div>
-  <div class="actions"><button class="btnDel" id="eDel">Löschen</button><button class="btnOk" id="eOk">Fertig</button></div>
+  <div class="actions"><button class="btnDel" id="eDel">Löschen</button><button class="btnDel" id="eEnd">Serie beenden</button><button class="btnOk" id="eOk">Fertig</button></div>
 </div>
 
 <!-- Tagesart / Ort -->
@@ -288,7 +312,7 @@
   <textarea id="sRules" hidden></textarea>
   <div class="lbl">Standardwoche (eine Aufgabe pro Zeile, Uhrzeit davor möglich, z. B. „20:15 Tatort“)</div>
   <div id="sTpl"></div>
-  <div class="lbl">Daten (liegen nur auf diesem Handy)</div>
+  <div class="lbl">Daten (liegen nur auf diesem Handy) · <span id="sLastBackup"></span></div>
   <div class="chips"><button class="chip" id="exportBtn">Backup exportieren</button>
     <label class="chip">Backup importieren<input type="file" id="importFile" accept="application/json" hidden></label></div>
   <div class="actions"><button class="btnOk" id="sOk">Fertig</button></div>
@@ -305,6 +329,7 @@ const MON = ['Jan', 'Feb', 'März', 'Apr', 'Mai', 'Juni', 'Juli', 'Aug', 'Sep', 
 const COLORS = ['#8fa8ff', '#5fd0a0', '#f2c14e', '#f08a8a', '#c49bff', '#5cc8e0', '#f0a35e', '#a0a8b4'];
 const THEMES = { blue: ['Nachtblau', '#121417', '#8fa8ff'], orange: ['Graphit', '#18181a', '#ff9f43'],
   green: ['Schwarz', '#000000', '#3ddc97'], petrol: ['Petrol', '#14181a', '#2ec4b6'] };
+const SEARCH_SVG = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21"/></svg>';
 const QUICK_TIMES = ['07:00', '08:00', '09:00', '10:00', '11:00', '12:00', '13:00', '14:00', '15:00', '16:00', '17:00', '18:00', '19:00', '20:00', '20:15', '21:00'];
 const DEFAULT_TEMPLATE = [
   ['Lesen', 'Blackroll'], ['Rolle', 'Podcast'], ['Zweisamkeit'],
@@ -396,7 +421,7 @@ function load(obj) {
   if (!s.filled) s.filled = {};
   if (!Array.isArray(s.rules)) s.rules = DEFAULT_RULES.map(t => ({ id: uid(), text: t }));
   if (!s.ruleLog) s.ruleLog = {};
-  if (!s.view) s.view = 'today';
+  if (!s.view || s.view === 'search') s.view = 'today';
   // Büro/Homeoffice ist Tagesart, keine Aufgabe
   if (!Array.isArray(s.officeDays)) {
     const od = [];
@@ -406,6 +431,8 @@ function load(obj) {
     s.items = s.items.filter(i => !(i.auto && /^büro$/i.test(i.text.trim()) && !i.done));
   }
   if (!s.dayKinds) s.dayKinds = {};
+  if (!s.tplSkip) s.tplSkip = {};
+  s.items.forEach(i => { if (i.auto && i.tpl === undefined) i.tpl = i.text.toLowerCase(); });
   if (!s.dayPlaces) {   // Ort ist unabhängig von der Tagesart (z. B. Homeoffice in Kirchheim)
     s.dayPlaces = {};
     Object.keys(s.dayKinds).forEach(ds => { const k = s.dayKinds[ds]; if (k === 'schwarzwald' || k === 'kirchheim') { s.dayPlaces[ds] = k; delete s.dayKinds[ds]; } });
@@ -428,9 +455,13 @@ function load(obj) {
 let state = load();
 /* Rückgängig: jede Änderung landet im Verlauf (Ansicht/Tab zählt nicht) */
 const undoStack = [];
-const snap = () => JSON.stringify(Object.assign({}, state, { view: undefined, showPast: undefined }));
+const snap = () => JSON.stringify(Object.assign({}, state, { view: undefined, showPast: undefined, lastBackup: undefined, backupSnooze: undefined }));
 let lastSnap = snap();
 function save() {
+  if (state.view === 'search') { const v = state.view; state.view = lastView; const r = _save(); state.view = v; return r; }
+  return _save();
+}
+function _save() {
   const now = snap();
   if (now !== lastSnap) { undoStack.push(lastSnap); if (undoStack.length > 60) undoStack.shift(); lastSnap = now; }
   try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {}
@@ -488,8 +519,10 @@ function autoFill(ws) {
     list.forEach(entry => {
       const p = parseQuick(entry, ds);   // Vorlage darf Uhrzeit/! enthalten, z. B. „20:15 Tatort“
       if (!p) return;
-      if (state.items.some(i => i.date === ds && i.text.toLowerCase() === p.text.toLowerCase())) return;
-      const it = mk({ text: p.text, date: ds, time: p.time, star: p.star, auto: true });
+      const key = p.text.toLowerCase();
+      if (state.tplSkip[ds + '|' + key]) return;
+      if (state.items.some(i => i.date === ds && i.text.toLowerCase() === key)) return;
+      const it = mk({ text: p.text, date: ds, time: p.time, star: p.star, auto: true, tpl: key });
       state.items.push(it);
       if (it.time) placeByTime(it);
     });
@@ -576,6 +609,66 @@ function cycleKind(ds) {
   save(); render();
 }
 
+/* ================= Serien (Standardwoche) ================= */
+const tplKey = entry => { const p = parseQuick(entry, null); return p ? p.text.toLowerCase() : ''; };
+function tplEntry(text, time, star) { return (time ? time + ' ' : '') + text + (star ? ' !' : ''); }
+// Instanz aus der Serie lösen (verschoben/gelöscht) – die Serie legt sie an diesem Tag nicht neu an
+function detachSeries(item, fromDate) {
+  if (!item.tpl) return;
+  if (fromDate) state.tplSkip[fromDate + '|' + item.tpl] = true;
+  item.tpl = null; item.auto = false;
+}
+// Standardwoche → alle künftigen, noch offenen Serien-Einträge angleichen
+function syncTemplate() {
+  const t = tIso();
+  Object.keys(state.filled).forEach(wk => {
+    const ws = parse(wk);
+    if (iso(addDays(ws, 6)) < t) return;
+    for (let k = 0; k < 7; k++) {
+      const ds = iso(addDays(ws, k));
+      if (ds < t) continue;
+      const want = {};
+      state.template[k].forEach(e => { const p = parseQuick(e, ds); if (p) want[p.text.toLowerCase()] = p; });
+      state.items.filter(i => i.date === ds && i.tpl && !i.done).forEach(i => {
+        const p = want[i.tpl];
+        if (!p) { state.items = state.items.filter(x => x !== i); return; }
+        const tChanged = i.time !== p.time;
+        i.text = p.text; i.time = p.time; i.star = p.star;
+        if (tChanged) placeByTime(i);
+      });
+      Object.entries(want).forEach(([key, p]) => {
+        if (state.tplSkip[ds + '|' + key]) return;
+        if (state.items.some(i => i.date === ds && (i.tpl === key || i.text.toLowerCase() === key))) return;
+        const it = mk({ text: p.text, date: ds, time: p.time, star: p.star, auto: true, tpl: key });
+        state.items.push(it);
+        if (it.time) placeByTime(it);
+      });
+    }
+  });
+}
+
+/* Wiederholung (wöchentlich bis jährlich) – beim Abhaken entsteht der nächste Termin */
+const REPS = { w: ['Wöchentlich', 7, 0], '2w': ['Alle 2 Wochen', 14, 0], m: ['Monatlich', 0, 1], q: ['Quartalsweise', 0, 3], y: ['Jährlich', 0, 12] };
+function nextRepDate(ds, rep) {
+  const [, days, months] = REPS[rep];
+  const d = ds ? parse(ds) : today();
+  if (days) return iso(addDays(d, days));
+  const y = d.getFullYear(), m = d.getMonth() + months, day = d.getDate();
+  const last = new Date(y, m + 1, 0).getDate();
+  return iso(new Date(y, m, Math.min(day, last)));
+}
+function spawnNext(item) {
+  if (!item.rep || item.repSpawned) return null;
+  const nx = mk({ text: item.text, date: nextRepDate(item.date, item.rep), time: item.time, star: item.star, group: item.group, rep: item.rep });
+  if (item.cat) nx.cat = item.cat;
+  if (item.note) nx.note = item.note;
+  if (item.subs) nx.subs = item.subs.map(x => ({ t: x.t, d: false }));
+  state.items.push(nx);
+  if (nx.time) placeByTime(nx);
+  item.repSpawned = true;
+  return nx;
+}
+
 /* ================= Eingabe verstehen ================= */
 const WDMAP = { mo: 0, di: 1, mi: 2, do: 3, fr: 4, sa: 5, so: 6, montag: 0, dienstag: 1, mittwoch: 2, donnerstag: 3, freitag: 4, samstag: 5, sonntag: 6 };
 const norm = s => s.toLowerCase().replace(/[^a-z0-9äöüß]/g, '');
@@ -608,6 +701,13 @@ function parseQuick(raw, defDate) {
   if (!dateSet) s = s.replace(/\s(?:am\s+|nächsten\s+|naechsten\s+)?(montag|dienstag|mittwoch|donnerstag|freitag|samstag|sonntag)(?=[\s,:])/i,
     (_, w) => { setD(iso(nextWeekday(WDMAP[w.toLowerCase()]))); return ' '; });
   if (!dateSet && (m = s.match(/^\s(mo|di|mi|do|fr|sa|so)\.?:?(?=\s)/i))) { setD(iso(nextWeekday(WDMAP[m[1].toLowerCase()]))); s = s.slice(m[0].length); }
+  // Wiederholung
+  let rep = null;
+  s = s.replace(/\s(jeden\s+monat|monatlich)(?=[\s,])/i, () => { rep = 'm'; return ' '; });
+  if (!rep) s = s.replace(/\s(jedes\s+jahr|jährlich|jaehrlich)(?=[\s,])/i, () => { rep = 'y'; return ' '; });
+  if (!rep) s = s.replace(/\s(alle\s+2\s+wochen|zweiwöchentlich)(?=[\s,])/i, () => { rep = '2w'; return ' '; });
+  if (!rep) s = s.replace(/\s(jede\s+woche|wöchentlich|woechentlich)(?=[\s,])/i, () => { rep = 'w'; return ' '; });
+  if (!rep) s = s.replace(/\s(quartalsweise|jedes\s+quartal)(?=[\s,])/i, () => { rep = 'q'; return ' '; });
   // Uhrzeit
   s = s.replace(/\s(?:um\s+|ab\s+)?(\d{1,2})[:.](\d{2})(?:\s*uhr)?(?=[\s,])/i, (all, h, mi) => {
     if (+h > 23 || +mi > 59) return all; time = pad(+h) + ':' + mi; return ' ';
@@ -619,7 +719,7 @@ function parseQuick(raw, defDate) {
   const text = s.replace(/\s+/g, ' ').trim().replace(/^[:,\-–]\s*/, '').replace(/\s*[:,\-–]$/, '');
   if (!text) return null;
   // #Gruppe ohne Datum landet in der Gruppe unter „Ohne Tag“
-  return { text, date: dateSet ? date : (groupName ? null : defDate), dateSet, time, star, groupName };
+  return { text, date: dateSet ? date : (groupName ? null : defDate), dateSet, time, star, groupName, rep };
 }
 
 function findGroup(name, create) {
@@ -636,7 +736,8 @@ function findGroup(name, create) {
 function addParsed(p, defGroup) {
   const g = p.groupName ? findGroup(p.groupName, true) : null;
   const group = g ? g.id : (p.date ? null : (defGroup || null));
-  const it = mk({ text: p.text, date: p.date, time: p.time, star: p.star, group });
+  const it = mk({ text: p.text, date: p.rep && !p.date ? tIso() : p.date, time: p.time, star: p.star, group });
+  if (p.rep) it.rep = p.rep;
   state.items.push(it);
   if (it.time) placeByTime(it);
   return it;
@@ -646,12 +747,14 @@ function describe(p) {
   const parts = ['→ ' + label(p.date)];
   if (p.time) parts.push(p.time.replace(/^0/, '') + ' Uhr');
   if (p.star) parts.push('★ wichtig');
+  if (p.rep) parts.push('🔁 ' + REPS[p.rep][0].toLowerCase());
   if (p.groupName) { const g = findGroup(p.groupName, false); parts.push('Gruppe ' + (g ? g.name : p.groupName + ' (neu)')); }
   return parts.join(' · ') + ' — ' + p.text;
 }
 
 /* ================= Anzeige ================= */
 let weekStart = monday(today());
+let searchQ = '', lastView = 'today';
 let weeksShown = 2, moreObs = null, titleWs = null, daysAhead = 9;
 function moreSentinel(text, grow) {
   const more = el('div', 'loadMore', text), view = state.view;
@@ -723,10 +826,12 @@ function render() {
   if (wdIdx(t) === 6) autoFill(addDays(monday(t), 7));
   [...$('tabs').children].forEach(b => b.classList.toggle('on', b.dataset.v === v));
   $('prev').style.display = $('next').style.display = v === 'week' ? '' : 'none';
+  $('searchBtn').innerHTML = v === 'search' ? '✕' : SEARCH_SVG;
   const out = [];
 
   if (v === 'today') {
     if (titleWs) setWeekTitle(titleWs); else setTodayTitle();
+    const bb = backupBanner(); if (bb) out.push(bb);
     const od = overdueItems();
     if (od.length) out.push(section({ title: 'Überfällig', right: od.length + ' offen', items: od, cls: 'overdue', mode: 'list' }));
     const dl = deadlineSection(14);
@@ -778,6 +883,33 @@ function render() {
     out.push(moreSentinel('↓ weiter scrollen: KW ' + isoWeek(addDays(lastEnd, 1)), () => { weeksShown++; }));
     const ahead = state.items.filter(i => i.star && !i.done && i.date && i.date > iso(lastEnd)).sort(byDate);
     if (ahead.length) out.push(section({ title: '★ Wichtig demnächst', right: ahead.length + '', items: ahead, cls: 'preview', mode: 'list' }));
+  }
+
+  if (v === 'search') {
+    $('h1').textContent = 'Suche';
+    $('h2').textContent = 'Alle Aufgaben, Notizen und Unterpunkte';
+    const box = el('div', 'searchBox');
+    const inp = el('input', 'searchIn'); inp.placeholder = 'Suchbegriff…'; inp.value = searchQ; inp.enterKeyHint = 'search';
+    const res = el('div');
+    const run = () => {
+      searchQ = inp.value;
+      const q = searchQ.trim().toLowerCase();
+      if (!q) { res.replaceChildren(); return; }
+      const hit = i => [i.text, i.note || '', ...(i.subs || []).map(x => x.t), (i.group && grp(i.group) ? grp(i.group).name : '')].join(' ').toLowerCase().includes(q);
+      const all = state.items.filter(hit);
+      const open = all.filter(i => !i.done).sort((a, b) => (a.date || '9999').localeCompare(b.date || '9999'));
+      const done = all.filter(i => i.done).sort((a, b) => (b.doneAt || 0) - (a.doneAt || 0));
+      const parts = [];
+      if (open.length) parts.push(section({ title: 'Offen', right: open.length + '', items: open, mode: 'list' }));
+      if (done.length) parts.push(section({ title: 'Erledigt', right: done.length + '', items: done, mode: 'list' }));
+      if (!parts.length) parts.push(el('div', 'loadMore', 'Nichts gefunden'));
+      res.replaceChildren(...parts);
+    };
+    inp.oninput = run;
+    box.append(inp);
+    out.push(box, res);
+    run();
+    setTimeout(() => { if (state.view === 'search' && document.activeElement !== inp && !searchQ) inp.focus(); }, 60);
   }
 
   if (v === 'some') {
@@ -877,6 +1009,8 @@ function row(item, mode) {
   const ck = catOf(item);
   if (ck) { const c = el('span', 'cat', CATS[ck][0]); c.style.background = 'color-mix(in srgb, ' + CATS[ck][2] + ' 22%, transparent)'; c.title = CATS[ck][1]; fg.append(c); }
   const txt = el('div', 'txt', item.text);
+  if (item.subs && item.subs.length) txt.append(el('span', 'prog', '☑ ' + item.subs.filter(x => x.d).length + '/' + item.subs.length));
+  if (item.rep) txt.append(el('span', 'repb', '🔁'));
   if (item.note) txt.append(el('span', 'note', '📝 ' + item.note.split('\n')[0]));
   if (mode === 'list') txt.append(el('small', null, label(item.date)));
   txt.onclick = () => { if (Date.now() - suppressClick > 400) openItem(item); };
@@ -997,17 +1131,20 @@ function deadlineSection(days) {
 /* ================= Aktionen ================= */
 function toggleDone(item) {
   item.done = !item.done; item.doneAt = item.done ? Date.now() : null;
+  const nx = item.done ? spawnNext(item) : null;
   save(); render();
-  showToast((item.done ? '✓ ' : '↺ ') + item.text, true);
+  showToast((item.done ? '✓ ' : '↺ ') + item.text + (nx ? ' · nächstes Mal ' + label(nx.date) : ''), true);
 }
 function postpone(item) {
   const before = item.date, to = postponeTarget(item);
+  detachSeries(item, before);
   item.date = to;
   placeByTime(item);
   save(); render();
   showToast(item.text + ' → ' + label(to), () => { item.date = before; save(); render(); });
 }
 function removeItems(list, msg) {
+  list.forEach(i => { if (i.tpl && i.date) state.tplSkip[i.date + '|' + i.tpl] = true; });
   const before = state.items.slice();
   state.items = state.items.filter(i => !list.includes(i));
   save(); render();
@@ -1146,6 +1283,7 @@ function endDrag(ok) {
   drag = null;
   if (ok && d.sec) {
     const target = JSON.parse(d.sec.dataset.drop), it = d.item;
+    if (it.date !== target.date) detachSeries(it, it.date);
     it.date = target.date;
     if ('group' in target) it.group = target.group;
     const ids = [...d.sec.querySelectorAll('li[data-id]')].map(x => x.dataset.id).filter(id => id !== it.id);
@@ -1161,9 +1299,13 @@ function endDrag(ok) {
 let editing = null;
 function showSheet(id) { $('sheetBg').classList.add('show'); $(id).classList.add('show'); }
 function hideSheets() { $('sheetBg').classList.remove('show'); document.querySelectorAll('.sheet').forEach(s => s.classList.remove('show')); if (document.activeElement) document.activeElement.blur(); }
+let seriesScope = 'all';
 function openItem(item) {
   editing = item;
+  seriesScope = 'all';
+  item._orig = { date: item.date, text: item.text, time: item.time, star: item.star };
   item._origDate = item.date;
+  $('eSubIn').value = '';
   $('eText').value = item.text;
   $('eTime').value = item.time || '';
   $('eNote').value = item.note || '';
@@ -1204,6 +1346,28 @@ function renderEdit() {
     tw.append(c);
   });
   $('eNoTime').classList.toggle('on', !tc);
+  // Serie
+  const sw = $('eSeries'); sw.replaceChildren();
+  $('eEnd').style.display = it.tpl ? '' : 'none';
+  if (it.tpl) {
+    sw.append(el('span', 'sub2', '🔁 Standardwoche · Änderung gilt für'));
+    [['all', 'alle künftigen ' + WD[wdIdx(parse(it.date))]], ['one', 'nur diesen Tag']].forEach(([k, l]) => {
+      const c = el('button', 'chip' + (seriesScope === k ? ' on' : ''), l);
+      c.onclick = () => { seriesScope = k; renderEdit(); };
+      sw.append(c);
+    });
+  }
+  // Unterpunkte
+  renderSubs();
+  $('eSplit').style.display = /[,:;]/.test($('eText').value) && !(it.subs && it.subs.length) ? '' : 'none';
+  // Wiederholung (nicht für Standardwoche, die wiederholt sich ohnehin)
+  $('eRepBox').style.display = it.tpl ? 'none' : '';
+  const rw = $('eRep'); rw.replaceChildren();
+  [[null, 'Nie'], ...Object.entries(REPS).map(([k, v]) => [k, v[0]])].forEach(([k, l]) => {
+    const c = el('button', 'chip' + ((it.rep || null) === k ? ' on' : ''), l);
+    c.onclick = () => { if (k) { it.rep = k; if (!it.date) it.date = tIso(); } else delete it.rep; delete it.repSpawned; renderEdit(); };
+    rw.append(c);
+  });
   // Kategorie
   const cw = $('eCats'); cw.replaceChildren();
   const auto = it.cat ? null : catOf(it);
@@ -1247,9 +1411,22 @@ function closeItem() {
     const nt = pt === null ? editing.time : (pt || null);
     const note = $('eNote').value.trim();
     if (note) editing.note = note; else delete editing.note;
+    const o = editing._orig || {};
+    if (editing.tpl && editing.date !== o.date) detachSeries(editing, o.date);
     if (nt !== editing.time || editing.date !== editing._origDate) { editing.time = nt; placeByTime(editing); }
-    delete editing._origDate;
-    editing.auto = false;
+    delete editing._origDate; delete editing._orig;
+    if (editing.tpl) {
+      const changed = editing.text !== o.text || editing.time !== o.time || editing.star !== o.star;
+      if (changed && seriesScope === 'all') {
+        // Standardwoche ändern → wirkt auf alle künftigen Einträge dieses Wochentags
+        const k = wdIdx(parse(editing.date)), list = state.template[k];
+        const ix = list.findIndex(e => tplKey(e) === editing.tpl);
+        const entry = tplEntry(editing.text, editing.time, editing.star);
+        if (ix >= 0) list[ix] = entry; else list.push(entry);
+        editing.tpl = editing.text.toLowerCase();
+        syncTemplate();
+      } else if (changed) detachSeries(editing, o.date);
+    }
     save();
   }
   editing = null;
@@ -1272,11 +1449,55 @@ $('eNoTime').onclick = () => { $('eTime').value = ''; renderEdit(); };
 $('eStar').onclick = () => { editing.star = !editing.star; renderEdit(); };
 $('eTpl').onclick = () => {
   const k = wdIdx(parse(editing.date)), txt = $('eText').value.trim() || editing.text;
-  const list = state.template[k], ix = list.findIndex(x => (parseQuick(x, null) || {}).text?.toLowerCase() === txt.toLowerCase());
+  const list = state.template[k], ix = list.findIndex(x => tplKey(x) === txt.toLowerCase());
   const tm = parseTimeStr($('eTime').value);
-  if (ix >= 0) list.splice(ix, 1); else list.push((tm ? tm + ' ' : '') + txt);
-  save(); renderEdit();
+  if (ix >= 0) { list.splice(ix, 1); editing.tpl = null; editing.auto = false; }
+  else { list.push(tplEntry(txt, tm, editing.star)); editing.tpl = txt.toLowerCase(); editing.auto = true; delete editing.rep; }
+  syncTemplate(); save(); renderEdit();
 };
+$('eEnd').onclick = () => {
+  const it = editing, k = wdIdx(parse(it.date));
+  state.template[k] = state.template[k].filter(e => tplKey(e) !== it.tpl);
+  editing = null; hideSheets();
+  syncTemplate(); save(); render();
+  showToast('Serie beendet: ' + it.text + ' (' + WD[k] + ')', true);
+};
+/* Unterpunkte */
+function renderSubs() {
+  const it = editing, ul = $('eSubs'); ul.replaceChildren();
+  (it.subs || []).forEach((x, n) => {
+    const li = el('li', x.d ? 'd' : '');
+    const c = el('button', 'chk'); c.onclick = () => { x.d = !x.d; renderSubs(); };
+    const del = el('button', 'x', '×'); del.onclick = () => { it.subs.splice(n, 1); if (!it.subs.length) delete it.subs; renderEdit(); };
+    li.append(c, el('span', null, x.t), del);
+    ul.append(li);
+  });
+}
+function addSubs(lines) {
+  const l = lines.map(x => x.replace(/^\s*([-*•–]|\d+[.)])\s+/, '').trim()).filter(Boolean);
+  if (!l.length) return;
+  editing.subs = (editing.subs || []).concat(l.map(t => ({ t, d: false })));
+  renderEdit();
+}
+$('eSubIn').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); addSubs([$('eSubIn').value]); $('eSubIn').value = ''; } };
+$('eSubIn').onpaste = e => {
+  const t = (e.clipboardData || window.clipboardData).getData('text');
+  if (!/\n/.test(t)) return;
+  e.preventDefault(); addSubs(t.split(/\r?\n/));
+};
+$('eSplit').onclick = () => {
+  const v = $('eText').value.trim();
+  let title, rest;
+  const c = v.indexOf(':');
+  if (c > 0) { title = v.slice(0, c).trim(); rest = v.slice(c + 1); }
+  else { const parts = v.split(/[,;]/); title = parts[0].trim() + ' …'; rest = v; }
+  const subs = rest.split(/[,;]/).map(x => x.trim()).filter(Boolean);
+  if (subs.length < 2) return;
+  $('eText').value = title;
+  editing.subs = subs.map(t => ({ t, d: false }));
+  renderEdit();
+};
+$('eText').addEventListener('input', () => { if (editing) $('eSplit').style.display = /[,:;]/.test($('eText').value) && !(editing.subs && editing.subs.length) ? '' : 'none'; });
 $('eDel').onclick = () => { const it = editing; editing = null; hideSheets(); removeItems([it], 'Gelöscht'); };
 
 /* ================= Block verschieben ================= */
@@ -1370,6 +1591,7 @@ function openSettings() {
     c.onclick = () => { const i = state.officeDays.indexOf(k); if (i >= 0) state.officeDays.splice(i, 1); else state.officeDays.push(k); save(); render(); openSettings(); };
     ow.append(c);
   });
+  $('sLastBackup').textContent = state.lastBackup ? 'letztes Backup: ' + label(iso(new Date(state.lastBackup))) : 'noch kein Backup';
   if (!$('setSheet').classList.contains('show')) {
     $('sRules').value = state.rules.map(r => r.text).join('\n');
     const tp = $('sTpl'); tp.replaceChildren();
@@ -1386,6 +1608,7 @@ function closeSettings() {
   const lines = $('sRules').value.split('\n').map(s => s.trim()).filter(Boolean);
   state.rules = lines.map(t => state.rules.find(r => r.text === t) || { id: uid(), text: t });
   document.querySelectorAll('#sTpl textarea').forEach(ta => { state.template[+ta.dataset.k] = ta.value.split('\n').map(s => s.trim()).filter(Boolean); });
+  syncTemplate();
   save(); hideSheets(); render();
 }
 $('setBtn').onclick = openSettings;
@@ -1399,17 +1622,35 @@ $('sheetBg').onclick = () => {
 };
 
 /* Backup */
-$('exportBtn').onclick = async () => {
+async function doBackup() {
   const json = JSON.stringify(state, null, 1);
   const name = 'todo-backup-' + tIso() + '.json';
   const file = new File([json], name, { type: 'application/json' });
+  let ok = false;
   if (navigator.canShare && navigator.canShare({ files: [file] })) {
-    try { await navigator.share({ files: [file], title: 'Todo-Backup' }); return; } catch (e) { if (e.name === 'AbortError') return; }
+    try { await navigator.share({ files: [file], title: 'Todo-Backup' }); ok = true; } catch (e) { if (e.name === 'AbortError') return; }
   }
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(file); a.download = name; a.click();
-  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
-};
+  if (!ok) {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(file); a.download = name; a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  }
+  state.lastBackup = Date.now(); delete state.backupSnooze;
+  try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {}
+  render(); showToast('Backup gesichert');
+}
+$('exportBtn').onclick = doBackup;
+function backupBanner() {
+  const now = Date.now(), last = state.lastBackup;
+  if (state.items.length < 5 || (last && now - last < 7 * 864e5) || (state.backupSnooze && state.backupSnooze > now)) return null;
+  const b = el('div', 'banner');
+  const days = last ? Math.floor((now - last) / 864e5) : null;
+  b.append(el('span', null, '💾 ' + (last ? 'Letztes Backup vor ' + days + ' Tagen' : 'Noch kein Backup') + ' – deine Daten liegen nur auf diesem Handy.'));
+  const go = el('button', null, 'Sichern'); go.onclick = doBackup;
+  const later = el('button', 'l', 'Später'); later.onclick = () => { state.backupSnooze = now + 2 * 864e5; try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {} render(); };
+  b.append(go, later);
+  return b;
+}
 $('importFile').onchange = async e => {
   const f = e.target.files[0];
   if (!f) return;
@@ -1434,6 +1675,11 @@ $('importFile').onchange = async e => {
 };
 
 /* ================= Navigation & Schnelleingabe ================= */
+$('searchBtn').onclick = () => {
+  if (state.view === 'search') { state.view = lastView; searchQ = ''; }
+  else { lastView = state.view; state.view = 'search'; }
+  render(); scrollTo(0, 0);
+};
 $('tabs').onclick = e => {
   const v = e.target.dataset && e.target.dataset.v;
   if (!v) return;
@@ -1507,6 +1753,15 @@ if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catc
     state.view = 'some';
     setTimeout(() => showToast(n + ' Aufgaben übernommen', n > 0), 300);
   } catch (e) { setTimeout(() => showToast('Link konnte nicht gelesen werden'), 300); }
+})();
+
+// Start über Schnellaktion am App-Icon: ?neu=1 / ?view=week
+(function startParams() {
+  const q = new URLSearchParams(location.search);
+  if (!q.has('neu') && !q.has('view')) return;
+  if (['today', 'week', 'some'].includes(q.get('view'))) state.view = q.get('view');
+  history.replaceState(null, '', location.pathname + location.hash);
+  if (q.has('neu')) setTimeout(() => { $('qin').focus(); $('qin').click(); }, 350);
 })();
 
 render();
