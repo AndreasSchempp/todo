@@ -41,13 +41,13 @@
 
   /* Abschnitte */
   section { margin-top: 18px; }
-  .head { display: flex; align-items: center; gap: 8px; margin: 0 4px 6px; min-height: 24px; }
+  .head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin: 0 4px 6px; min-height: 24px; }
   .head .t { font-weight: 600; font-size: 16px; }
   .head .s { color: var(--muted); font-size: 14px; }
   .head .c { margin-left: auto; color: var(--muted); font-size: 13px; white-space: nowrap; }
   .head .lnk { border: 0; background: none; color: var(--accent); font-size: 13px; padding: 0 0 0 8px; cursor: pointer; white-space: nowrap; }
   .head .more { border: 0; background: none; color: var(--muted); font-size: 18px; padding: 0 4px; cursor: pointer; }
-  .dtype { font-size: 11px; padding: 1px 7px; border-radius: 10px; border: 1px solid currentColor; }
+  .dtype { white-space: nowrap; flex: none; font-size: 11px; padding: 1px 7px; border-radius: 10px; border: 1px solid currentColor; }
   .dtype { background: none; cursor: pointer; font-family: inherit; }
   .dt-buero { color: var(--buero); } .dt-home { color: var(--home); } .dt-we { color: var(--we); } .dt-frei, .dt-feiertag { color: var(--frei); }
   .dt-schwarzwald { color: var(--schwarzwald); } .dt-kirchheim { color: var(--kirchheim); } .dt-urlaub { color: var(--urlaub); }
@@ -249,12 +249,12 @@
 <!-- Tagesart / Ort -->
 <div class="sheet" id="kindSheet">
   <h2 id="kTitle"></h2>
-  <div class="lbl">Bis (optional, für mehrere Tage)</div>
-  <div class="chips"><input type="date" id="kUntil"></div>
   <div class="lbl">Tagesart</div>
   <div class="chips" id="kOpts"></div>
+  <div class="chips" style="margin-top:8px"><span class="sub2">bis</span><input type="date" id="kUntil"><button class="chip" id="kUntilX">nur dieser Tag</button></div>
   <div class="lbl">Ort</div>
   <div class="chips" id="kPlaces"></div>
+  <div class="chips" style="margin-top:8px"><span class="sub2">bis</span><input type="date" id="pUntil"><button class="chip" id="pUntilX">nur dieser Tag</button></div>
   <div class="actions"><button class="btnDel" id="kCancel">Abbrechen</button><button class="btnOk" id="kOk">Übernehmen</button></div>
 </div>
 
@@ -528,7 +528,7 @@ const dayPlace = ds => state.dayPlaces[ds] || null;
 function openKind(ds) {
   kindDay = ds; kSel = dayKind(ds); pSel = dayPlace(ds);
   $('kTitle').textContent = WDL[wdIdx(parse(ds))] + ' ' + fmtShort(parse(ds));
-  $('kUntil').value = ''; $('kUntil').min = ds;
+  $('kUntil').value = ''; $('kUntil').min = ds; $('pUntil').value = ''; $('pUntil').min = ds;
   renderKind();
   showSheet('kindSheet');
 }
@@ -549,11 +549,17 @@ function renderKind() {
     pw.append(c);
   });
 }
+$('kUntilX').onclick = () => { $('kUntil').value = ''; };
+$('pUntilX').onclick = () => { $('pUntil').value = ''; };
 $('kOk').onclick = () => {
-  const from = parse(kindDay), until = $('kUntil').value && $('kUntil').value > kindDay ? parse($('kUntil').value) : from;
-  for (let d = from; d <= until; d = addDays(d, 1)) {
+  const from = parse(kindDay);
+  const endOf = id => $(id).value && $(id).value > kindDay ? parse($(id).value) : from;
+  for (let d = from, pe = endOf('pUntil'); d <= pe; d = addDays(d, 1)) {
     const ds = iso(d);
     if (pSel) state.dayPlaces[ds] = pSel; else delete state.dayPlaces[ds];
+  }
+  for (let d = from, ke = endOf('kUntil'); d <= ke; d = addDays(d, 1)) {
+    const ds = iso(d);
     // Büro/Homeoffice im Zeitraum nur an Werktagen ohne Feiertag; Frei/Urlaub an allen Tagen
     let k = kSel;
     if (d > from && (wdIdx(d) >= 5 || holiday(ds)) && k !== 'urlaub') k = defaultKind(ds);
@@ -819,18 +825,6 @@ function section(o) {
   const open = o.items.filter(i => !i.done).length;
   const right = o.right != null ? o.right : (o.countOpen && open ? open + ' offen' : (o.countOpen && o.items.length ? '✓' : ''));
   h.append(el('span', 'c', right));
-  const loose = o.items.filter(i => !i.done && !i.time);
-  if (o.drop && o.drop.date && loose.length >= 2) {
-    const bk = el('button', 'blk', '⇥ Block');
-    bk.title = 'Offene ohne Uhrzeit verschieben';
-    bk.onclick = e => { e.stopPropagation(); openBlock(loose, o.drop.date); };
-    h.append(bk);
-  }
-  if (o.cls === 'overdue' && o.items.length > 1) {
-    const bk = el('button', 'blk', 'Alle → Heute');
-    bk.onclick = e => { e.stopPropagation(); moveBlock(o.items.filter(i => !i.done), tIso()); };
-    h.append(bk);
-  }
   const doneItems = o.items.filter(i => i.done);
   if (o.drop && doneItems.length) {
     const c = el('button', 'lnk', 'Erledigte löschen');
