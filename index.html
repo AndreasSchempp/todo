@@ -17,7 +17,7 @@
   [data-theme=green]  { --bg:#000000; --card:#111413; --line:#232826; --accent:#3ddc97; --onaccent:#000000; }
   [data-theme=petrol] { --bg:#14181a; --card:#1f2629; --line:#2f383d; --accent:#2ec4b6; --onaccent:#0c1416; }
   :root { color-scheme: dark; --ink:#ececec; --muted:#8b8f96; --done:#5a5e66; --warn:#f07167;
-    --star:#f2c14e; --term:#c49bff; --buero:#6ea8fe; --home:#5fd0a0; --we:#f0a35e; --frei:#e58fd0; }
+    --star:#f2c14e; --term:#c49bff; --buero:#6ea8fe; --home:#5fd0a0; --we:#f0a35e; --frei:#e58fd0; --schwarzwald:#6fbf73; --kirchheim:#d4a373; --urlaub:#4fc3f7; }
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   html, body { margin: 0; background: var(--bg); color: var(--ink);
     font: 17px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
@@ -50,10 +50,14 @@
   .dtype { font-size: 11px; padding: 1px 7px; border-radius: 10px; border: 1px solid currentColor; }
   .dtype { background: none; cursor: pointer; font-family: inherit; }
   .dt-buero { color: var(--buero); } .dt-home { color: var(--home); } .dt-we { color: var(--we); } .dt-frei, .dt-feiertag { color: var(--frei); }
+  .dt-schwarzwald { color: var(--schwarzwald); } .dt-kirchheim { color: var(--kirchheim); } .dt-urlaub { color: var(--urlaub); }
   section.k-buero .card { border-top: 2px solid var(--buero); }
   section.k-home .card { border-top: 2px solid var(--home); }
   section.k-we .card { border-top: 2px solid var(--we); }
   section.k-frei .card, section.k-feiertag .card { border-top: 2px solid var(--frei); }
+  section.k-schwarzwald .card { border-top: 2px solid var(--schwarzwald); }
+  section.k-kirchheim .card { border-top: 2px solid var(--kirchheim); }
+  section.k-urlaub .card { border-top: 2px solid var(--urlaub); }
   section.today .head .t { color: var(--accent); }
   section.today .card { box-shadow: 0 0 0 2px var(--accent); }
   section.past .head { opacity: .55; }
@@ -242,6 +246,16 @@
   <div class="actions"><button class="btnDel" id="eDel">Löschen</button><button class="btnOk" id="eOk">Fertig</button></div>
 </div>
 
+<!-- Tagesart / Ort -->
+<div class="sheet" id="kindSheet">
+  <h2 id="kTitle"></h2>
+  <div class="lbl">Für mehrere Tage? Zuerst Enddatum wählen (optional)</div>
+  <div class="chips"><input type="date" id="kUntil"></div>
+  <div class="lbl">Tagesart / Ort</div>
+  <div class="chips" id="kOpts"></div>
+  <div class="actions"><button class="btnOk" id="kCancel">Abbrechen</button></div>
+</div>
+
 <!-- Block verschieben -->
 <div class="sheet" id="blockSheet">
   <h2 id="bTitle"></h2>
@@ -295,7 +309,7 @@ const DEFAULT_TEMPLATE = [
   ['Blackroll', 'Rolle', '30 Min Putzen', 'Freunde treffen', 'Zeit für mich'],
   ['Essensplanung', 'Kochen', 'Netflix'], ['Rolle', 'Putzen', 'Lesen oder Zweisamkeit'], ['Rolle', 'Kochen', '20:15 Tatort']
 ];
-const KINDS = { buero: 'Büro', home: 'Homeoffice', frei: 'Frei', we: 'Wochenende' };
+const KINDS = { buero: 'Büro', home: 'Homeoffice', frei: 'Frei', we: 'Wochenende', schwarzwald: '🌲 Schwarzwald', kirchheim: '🏡 Kirchheim', urlaub: '🌴 Urlaub' };
 const CATS = {
   telefon:    ['📞', 'Anrufen',    '#7fd1ae', /(anrufen|telefonier|\bcall\b|zurückrufen|rückruf)/i],
   nachricht:  ['✉️', 'Schreiben',  '#a9c1ff', /(antworten|schreiben|e-?mail|nachricht|whatsapp|\bmail\b)/i],
@@ -502,6 +516,34 @@ function kindLabel(kc, ds) { return kc === 'feiertag' ? '🎉 ' + holiday(ds) : 
 function defaultKind(ds) {
   if (holiday(ds)) return 'feiertag'; const k = wdIdx(parse(ds)); return k >= 5 ? 'we' : (state.officeDays.includes(k) ? 'buero' : 'home'); }
 function dayKind(ds) { return state.dayKinds[ds] || defaultKind(ds); }
+let kindDay = null;
+function openKind(ds) {
+  kindDay = ds;
+  $('kTitle').textContent = 'Tagesart · ' + WDL[wdIdx(parse(ds))] + ' ' + fmtShort(parse(ds));
+  $('kUntil').value = ''; $('kUntil').min = ds;
+  const w = $('kOpts'); w.replaceChildren();
+  const cur = dayKind(ds), def = defaultKind(ds);
+  const opts = ['buero', 'home', 'frei', 'schwarzwald', 'kirchheim', 'urlaub'];
+  if (holiday(ds)) opts.unshift('feiertag'); else if (wdIdx(parse(ds)) >= 5) opts.unshift('we');
+  opts.forEach(k => {
+    const c = el('button', 'chip' + (cur === k ? ' on' : ''), kindLabel(k, ds) + (k === def ? ' (Standard)' : ''));
+    c.onclick = () => setKindRange(k);
+    w.append(c);
+  });
+  showSheet('kindSheet');
+}
+function setKindRange(k) {
+  const from = parse(kindDay), until = $('kUntil').value && $('kUntil').value > kindDay ? parse($('kUntil').value) : from;
+  for (let d = from; d <= until; d = addDays(d, 1)) {
+    const ds = iso(d);
+    // Orte/Urlaub gelten für jeden Tag im Zeitraum; Büro/Home nur an Werktagen ohne Feiertag
+    let kk = k;
+    if ((k === 'buero' || k === 'home') && d > from && (wdIdx(d) >= 5 || holiday(ds))) continue;
+    if (kk === defaultKind(ds)) delete state.dayKinds[ds]; else state.dayKinds[ds] = kk;
+  }
+  kindDay = null; save(); hideSheets(); render();
+}
+$('kCancel').onclick = () => { kindDay = null; hideSheets(); };
 function cycleKind(ds) {
   const order = holiday(ds) ? ['feiertag', 'buero', 'home'] : wdIdx(parse(ds)) >= 5 ? ['we', 'buero', 'home', 'frei'] : ['buero', 'home', 'frei'];
   const next = order[(order.indexOf(dayKind(ds)) + 1) % order.length];
@@ -747,7 +789,7 @@ function section(o) {
   if (o.group) { const dot = el('span', 'gdot'); dot.style.background = o.group.color; h.append(dot); }
   h.append(el('span', 't', o.title));
   if (o.sub) h.append(el('span', 's', o.sub));
-  if (o.kind) { const kb = el('button', 'dtype dt-' + o.kind[0], o.kind[1] + ' ▾'); kb.title = 'Tippen zum Ändern'; kb.onclick = e => { e.stopPropagation(); cycleKind(o.kind[2]); }; h.append(kb); }
+  if (o.kind) { const kb = el('button', 'dtype dt-' + o.kind[0], o.kind[1] + ' ▾'); kb.title = 'Tippen zum Ändern'; kb.onclick = e => { e.stopPropagation(); openKind(o.kind[2]); }; h.append(kb); }
   if (o.group && o.group.due) {
     const days = Math.round((parse(o.group.due) - today()) / 864e5);
     const b = el('span', 's', 'bis ' + label(o.group.due));
@@ -1338,6 +1380,7 @@ $('sheetBg').onclick = () => {
   if ($('itemSheet').classList.contains('show')) closeItem();
   else if ($('setSheet').classList.contains('show')) closeSettings();
   else if ($('blockSheet').classList.contains('show')) { blockItems = null; hideSheets(); }
+  else if ($('kindSheet').classList.contains('show')) { kindDay = null; hideSheets(); }
   else closeGroup();
 };
 
