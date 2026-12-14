@@ -297,6 +297,8 @@ const DEFAULT_TEMPLATE = [
 ];
 const KINDS = { buero: 'Büro', home: 'Homeoffice', frei: 'Frei', we: 'Wochenende' };
 const CATS = {
+  telefon:    ['📞', 'Anrufen',    '#7fd1ae', /(anrufen|telefonier|\bcall\b|zurückrufen|rückruf)/i],
+  nachricht:  ['✉️', 'Schreiben',  '#a9c1ff', /(antworten|schreiben|e-?mail|nachricht|whatsapp|\bmail\b)/i],
   sport:      ['🚴', 'Sport',      '#5fd0a0', /\b(rolle|blackroll|kraft|krafttraining|lauf|laufen|joggen|rad|rennrad|training|yoga|schwimm|fitness|gym|wander|zwift|sport|dehnen)/i],
   arbeit:     ['💼', 'Arbeit',     '#6ea8fe', /\b(arbeit|meeting|projekt|präsentation|term ?sheet|deal|kunde|bewerbung|cv)\b/i],
   haushalt:   ['🧹', 'Haushalt',   '#f0a35e', /(putz|wäsche|aufräum|müll|staubsaug|fensterrahmen|spülmaschine|bügeln|handwerker|schreiner|gartenhütte)/i],
@@ -305,7 +307,7 @@ const CATS = {
   essen:      ['🍽️', 'Essen gehen', '#f5d76e', /(brunch|frühstück|mittagessen|abendessen|restaurant|essen gehen)/i],
   finanzen:   ['💶', 'Finanzen',   '#d4b25a', /(steuer|etf|portfolio|invest|bank|rechnung|versicherung|vertrag|abo\b)/i],
   gesundheit: ['🩺', 'Gesundheit', '#f08a8a', /(arzt|zahnarzt|psa|blutwert|optiker|brille|bkk|physio|apotheke|gesundheit)/i],
-  sozial:     ['❤️', 'Privat',     '#e58fd0', /(zweisamkeit|freunde|anrufen|geburtstag|herdis|papa|mama|familie|besuch)/i],
+  sozial:     ['❤️', 'Privat',     '#e58fd0', /(zweisamkeit|freunde|geburtstag|herdis|papa|mama|familie|besuch)/i],
   lernen:     ['📚', 'Lesen & Lernen', '#8fd3ff', /(lesen|podcast|lernen|kurs|buch|ki\b)/i],
   tv:         ['📺', 'TV & Serien', '#b48cff', /(tatort|netflix|serie|fernseh|\btv\b|film|prime|disney|sportschau)/i],
   freizeit:   ['🎉', 'Freizeit',   '#ff9fb2', /(kino|konzert|ausflug|camping|museum|theater|party|feiern|urlaub|wellness)/i],
