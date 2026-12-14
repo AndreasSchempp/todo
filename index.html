@@ -162,6 +162,15 @@
     font-size: 15px; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; }
   .chips#eTimeChips { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
   #eTimeChips .chip { justify-content: center; padding: 6px 0; }
+  .timeIn { font: inherit; font-size: 16px; color: var(--ink); background: var(--card); border: 1px solid var(--line);
+    border-radius: 20px; padding: 6px 12px; width: 120px; text-align: center; outline: none; }
+  .timeIn:focus { border-color: var(--accent); }
+  .cat { flex: none; width: 26px; height: 26px; border-radius: 7px; display: grid; place-items: center; font-size: 15px; }
+  li.done .cat { opacity: .35; }
+  .note { display: block; font-size: 13px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 400; }
+  .head .blk { border: 0; background: none; color: var(--accent); font-size: 13px; padding: 0 0 0 8px; cursor: pointer; white-space: nowrap; }
+  #bList { line-height: 1.5; }
+  a.chip { text-decoration: none; color: var(--accent); }
   .chip.on { background: var(--accent); color: var(--onaccent); border-color: var(--accent); }
   .sheet input[type=date], .sheet input[type=time] { font: inherit; font-size: 15px; color: var(--ink);
     background: var(--card); border: 1px solid var(--line); border-radius: 20px; padding: 6px 12px; min-height: 36px; }
@@ -222,10 +231,24 @@
   <div class="chips" id="eDays"></div>
   <div class="lbl">Uhrzeit</div>
   <div class="chips" id="eTimeChips"></div>
-  <div class="chips" style="margin-top:8px"><input type="time" id="eTime"><button class="chip" id="eNoTime">ohne</button></div>
+  <div class="chips" style="margin-top:8px"><input id="eTime" class="timeIn" inputmode="numeric" maxlength="5" placeholder="z. B. 0800" autocomplete="off"><button class="chip" id="eNoTime">ohne</button></div>
+  <div class="lbl">Notiz</div>
+  <textarea id="eNote" rows="2" placeholder="z. B. Route, Link, Details"></textarea>
+  <div class="chips" id="eLinks" style="margin-top:6px"></div>
+  <div class="lbl">Kategorie</div>
+  <div class="chips" id="eCats"></div>
   <div class="lbl">Gruppe</div>
   <div class="chips" id="eGroups"></div>
   <div class="actions"><button class="btnDel" id="eDel">Löschen</button><button class="btnOk" id="eOk">Fertig</button></div>
+</div>
+
+<!-- Block verschieben -->
+<div class="sheet" id="blockSheet">
+  <h2 id="bTitle"></h2>
+  <div class="sub2" id="bList" style="margin-bottom:6px"></div>
+  <div class="lbl">Verschieben nach</div>
+  <div class="chips" id="bTargets"></div>
+  <div class="actions"><button class="btnOk" id="bCancel">Abbrechen</button></div>
 </div>
 
 <!-- Gruppe bearbeiten -->
@@ -273,6 +296,36 @@ const DEFAULT_TEMPLATE = [
   ['Essensplanung', 'Kochen', 'Netflix'], ['Rolle', 'Putzen', 'Lesen oder Zweisamkeit'], ['Rolle', 'Kochen', '20:15 Tatort']
 ];
 const KINDS = { buero: 'Büro', home: 'Homeoffice', frei: 'Frei', we: 'Wochenende' };
+const CATS = {
+  sport:      ['🚴', 'Sport',      '#5fd0a0', /\b(rolle|blackroll|kraft|krafttraining|lauf|laufen|joggen|rad|rennrad|training|yoga|schwimm|fitness|gym|wander|zwift|sport|dehnen)/i],
+  arbeit:     ['💼', 'Arbeit',     '#6ea8fe', /\b(arbeit|meeting|projekt|präsentation|term ?sheet|deal|kunde|bewerbung|cv)\b/i],
+  haushalt:   ['🧹', 'Haushalt',   '#f0a35e', /(putz|wäsche|aufräum|müll|staubsaug|fensterrahmen|spülmaschine|bügeln|handwerker|schreiner|gartenhütte)/i],
+  essen:      ['🍳', 'Essen',      '#f2c14e', /(koch|essensplan|backen|brunch|frühstück|mittagessen|abendessen|grill)/i],
+  finanzen:   ['💶', 'Finanzen',   '#d4b25a', /(steuer|etf|portfolio|invest|bank|rechnung|versicherung|vertrag|abo\b)/i],
+  gesundheit: ['🩺', 'Gesundheit', '#f08a8a', /(arzt|zahnarzt|psa|blutwert|optiker|brille|bkk|physio|apotheke|gesundheit)/i],
+  sozial:     ['❤️', 'Privat',     '#e58fd0', /(zweisamkeit|freunde|anrufen|geburtstag|herdis|papa|mama|familie|besuch)/i],
+  lernen:     ['📚', 'Lesen & Lernen', '#8fd3ff', /(lesen|podcast|lernen|kurs|buch|ki\b)/i],
+  freizeit:   ['🎬', 'Freizeit',   '#c49bff', /(tatort|netflix|kino|serie|konzert|ausflug|camping)/i],
+  einkauf:    ['🛒', 'Einkauf',    '#5cc8e0', /(kaufen|einkauf|zalando|bestell|geschenk|terrex|schuhe)/i]
+};
+function catOf(item) {
+  if (item.cat === 'none') return null;
+  if (item.cat && CATS[item.cat]) return item.cat;
+  for (const k in CATS) if (CATS[k][3].test(item.text)) return k;
+  return null;
+}
+/* Uhrzeit aus 0800, 800, 8, 8:00, 08.00 */
+function parseTimeStr(v) {
+  v = (v || '').trim().toLowerCase().replace(/\s*uhr$/, '');
+  if (!v) return '';
+  let m, h, mi;
+  if ((m = v.match(/^(\d{1,2})[:.](\d{2})$/))) { h = +m[1]; mi = +m[2]; }
+  else if ((m = v.match(/^(\d{3,4})$/))) { h = Math.floor(+m[1] / 100); mi = +m[1] % 100; }
+  else if ((m = v.match(/^(\d{1,2})$/))) { h = +m[1]; mi = 0; }
+  else return null;
+  if (h > 23 || mi > 59) return null;
+  return pad(h) + ':' + pad(mi);
+}
 const DEFAULT_RULES = ['10.000 Schritte', 'Handy nur 8–20 Uhr', 'Bett um 22 Uhr'];
 
 const $ = id => document.getElementById(id);
@@ -487,6 +540,9 @@ function parseQuick(raw, defDate) {
     if (+h > 23 || +mi > 59) return all; time = pad(+h) + ':' + mi; return ' ';
   });
   if (!time) s = s.replace(/\s(?:um\s+|ab\s+)?(\d{1,2})\s*uhr(?=[\s,])/i, (all, h) => { if (+h > 23) return all; time = pad(+h) + ':00'; return ' '; });
+  // 0800 / 1720 am Anfang, oder „um 0800“ / „0800 Uhr“ irgendwo
+  if (!time) s = s.replace(/^\s(\d{4})(?=\s)/, (all, n) => { const t = parseTimeStr(n); if (!t) return all; time = t; return ' '; });
+  if (!time) s = s.replace(/\s(?:um\s+|ab\s+)(\d{3,4})(?:\s*uhr)?(?=[\s,])|\s(\d{3,4})\s*uhr(?=[\s,])/i, (all, a, b) => { const t = parseTimeStr(a || b); if (!t) return all; time = t; return ' '; });
   const text = s.replace(/\s+/g, ' ').trim().replace(/^[:,\-–]\s*/, '').replace(/\s*[:,\-–]$/, '');
   if (!text) return null;
   // #Gruppe ohne Datum landet in der Gruppe unter „Ohne Tag“
@@ -695,6 +751,18 @@ function section(o) {
   const open = o.items.filter(i => !i.done).length;
   const right = o.right != null ? o.right : (o.countOpen && open ? open + ' offen' : (o.countOpen && o.items.length ? '✓' : ''));
   h.append(el('span', 'c', right));
+  const loose = o.items.filter(i => !i.done && !i.time);
+  if (o.drop && o.drop.date && loose.length >= 2) {
+    const bk = el('button', 'blk', '⇥ Block');
+    bk.title = 'Offene ohne Uhrzeit verschieben';
+    bk.onclick = e => { e.stopPropagation(); openBlock(loose, o.drop.date); };
+    h.append(bk);
+  }
+  if (o.cls === 'overdue' && o.items.length > 1) {
+    const bk = el('button', 'blk', 'Alle → Heute');
+    bk.onclick = e => { e.stopPropagation(); moveBlock(o.items.filter(i => !i.done), tIso()); };
+    h.append(bk);
+  }
   const doneItems = o.items.filter(i => i.done);
   if (o.drop && doneItems.length) {
     const c = el('button', 'lnk', 'Erledigte löschen');
@@ -744,7 +812,10 @@ function row(item, mode) {
   const g = item.group && grp(item.group);
   if (g && state.view !== 'some') { const dot = el('span', 'gdot'); dot.style.background = g.color; dot.title = g.name; fg.append(dot); }
   if (item.time) fg.append(el('span', 'time', item.time));
+  const ck = catOf(item);
+  if (ck) { const c = el('span', 'cat', CATS[ck][0]); c.style.background = 'color-mix(in srgb, ' + CATS[ck][2] + ' 22%, transparent)'; c.title = CATS[ck][1]; fg.append(c); }
   const txt = el('div', 'txt', item.text);
+  if (item.note) txt.append(el('span', 'note', '📝 ' + item.note.split('\n')[0]));
   if (mode === 'list') txt.append(el('small', null, label(item.date)));
   txt.onclick = () => { if (Date.now() - suppressClick > 400) openItem(item); };
   fg.append(txt);
@@ -1033,6 +1104,7 @@ function openItem(item) {
   item._origDate = item.date;
   $('eText').value = item.text;
   $('eTime').value = item.time || '';
+  $('eNote').value = item.note || '';
   renderEdit();
   showSheet('itemSheet');
 }
@@ -1061,7 +1133,8 @@ function renderEdit() {
   di.onchange = () => { it.date = di.value || null; renderEdit(); };
   w.append(di);
   // Uhrzeit
-  const tw = $('eTimeChips'), tc = $('eTime').value;
+  const tw = $('eTimeChips'), tc = parseTimeStr($('eTime').value);
+  $('eTime').style.borderColor = tc === null ? 'var(--warn)' : '';
   tw.replaceChildren();
   QUICK_TIMES.forEach(x => {
     const c = el('button', 'chip' + (tc === x ? ' on' : ''), x.replace(/^0/, ''));
@@ -1069,6 +1142,21 @@ function renderEdit() {
     tw.append(c);
   });
   $('eNoTime').classList.toggle('on', !tc);
+  // Kategorie
+  const cw = $('eCats'); cw.replaceChildren();
+  const auto = it.cat ? null : catOf(it);
+  const ca = el('button', 'chip' + (!it.cat ? ' on' : ''), 'Auto' + (auto ? ' (' + CATS[auto][0] + ')' : ''));
+  ca.onclick = () => { delete it.cat; renderEdit(); };
+  cw.append(ca);
+  Object.entries(CATS).forEach(([k, [e, n]]) => {
+    const c = el('button', 'chip' + (it.cat === k ? ' on' : ''), e + ' ' + n);
+    c.onclick = () => { it.cat = k; renderEdit(); };
+    cw.append(c);
+  });
+  const cn = el('button', 'chip' + (it.cat === 'none' ? ' on' : ''), 'Keine');
+  cn.onclick = () => { it.cat = 'none'; renderEdit(); };
+  cw.append(cn);
+  renderLinks();
   // Gruppen
   const gw = $('eGroups'); gw.replaceChildren();
   const none = el('button', 'chip' + (!it.group ? ' on' : ''), 'Keine');
@@ -1093,7 +1181,10 @@ function closeItem() {
   if (editing) {
     const v = $('eText').value.trim();
     if (v) editing.text = v;
-    const nt = $('eTime').value || null;
+    const pt = parseTimeStr($('eTime').value);
+    const nt = pt === null ? editing.time : (pt || null);
+    const note = $('eNote').value.trim();
+    if (note) editing.note = note; else delete editing.note;
     if (nt !== editing.time || editing.date !== editing._origDate) { editing.time = nt; placeByTime(editing); }
     delete editing._origDate;
     editing.auto = false;
@@ -1105,16 +1196,57 @@ function closeItem() {
 $('eOk').onclick = closeItem;
 $('eText').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); closeItem(); } };
 $('eTime').oninput = renderEdit;
+$('eTime').onblur = () => { const t = parseTimeStr($('eTime').value); if (t) $('eTime').value = t; renderEdit(); };
+$('eNote').oninput = renderLinks;
+function renderLinks() {
+  const w = $('eLinks'); w.replaceChildren();
+  ($('eNote').value.match(/https?:\/\/[^\s]+/g) || []).slice(0, 4).forEach(u => {
+    const a = el('a', 'chip', '🔗 ' + u.replace(/^https?:\/\/(www\.)?/, '').slice(0, 28));
+    a.href = u; a.target = '_blank'; a.rel = 'noopener';
+    w.append(a);
+  });
+}
 $('eNoTime').onclick = () => { $('eTime').value = ''; renderEdit(); };
 $('eStar').onclick = () => { editing.star = !editing.star; renderEdit(); };
 $('eTpl').onclick = () => {
   const k = wdIdx(parse(editing.date)), txt = $('eText').value.trim() || editing.text;
   const list = state.template[k], ix = list.findIndex(x => (parseQuick(x, null) || {}).text?.toLowerCase() === txt.toLowerCase());
-  const tm = $('eTime').value;
+  const tm = parseTimeStr($('eTime').value);
   if (ix >= 0) list.splice(ix, 1); else list.push((tm ? tm + ' ' : '') + txt);
   save(); renderEdit();
 };
 $('eDel').onclick = () => { const it = editing; editing = null; hideSheets(); removeItems([it], 'Gelöscht'); };
+
+/* ================= Block verschieben ================= */
+let blockItems = null;
+function moveBlock(items, to) {
+  if (!items.length) return;
+  items.forEach(i => { i.date = to; if (!to) i.group = i.group || null; i.order = nextOrder(to, i.group) + 0; });
+  if (to) renumber(to, null);
+  save(); render();
+  showToast(items.length + ' Aufgaben → ' + label(to), true);
+}
+function openBlock(items, from) {
+  blockItems = items;
+  $('bTitle').textContent = items.length + ' offene Aufgaben ohne Uhrzeit';
+  $('bList').textContent = items.map(i => i.text).join(' · ');
+  const t = today(), base = parse(from) < t ? t : parse(from);
+  const opts = [['Heute', iso(t)], ['Morgen', iso(addDays(t, 1))], ['Nächster Tag', iso(addDays(base, 1))],
+    ['Nächster Mo', iso(addDays(monday(t), 7))], ['+1 Woche', iso(addDays(base, 7))], ['Ohne Tag', null]];
+  const w = $('bTargets'); w.replaceChildren();
+  const seen = new Set();
+  opts.forEach(([l, v]) => {
+    if (v === from || seen.has(v)) return; seen.add(v);
+    const c = el('button', 'chip', l + (v ? ' · ' + label(v).replace(/^(Heute|Morgen)$/, '') : '').replace(/ · $/, ''));
+    c.onclick = () => { hideSheets(); moveBlock(blockItems, v); blockItems = null; };
+    w.append(c);
+  });
+  const di = el('input'); di.type = 'date';
+  di.onchange = () => { if (di.value) { hideSheets(); moveBlock(blockItems, di.value); blockItems = null; } };
+  w.append(di);
+  showSheet('blockSheet');
+}
+$('bCancel').onclick = () => { blockItems = null; hideSheets(); };
 
 /* ================= Gruppe bearbeiten ================= */
 let gEdit = null, gNew = false;
@@ -1199,6 +1331,7 @@ $('sOk').onclick = closeSettings;
 $('sheetBg').onclick = () => {
   if ($('itemSheet').classList.contains('show')) closeItem();
   else if ($('setSheet').classList.contains('show')) closeSettings();
+  else if ($('blockSheet').classList.contains('show')) { blockItems = null; hideSheets(); }
   else closeGroup();
 };
 
