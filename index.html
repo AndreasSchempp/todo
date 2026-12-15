@@ -164,9 +164,7 @@
   .chips { display: flex; flex-wrap: wrap; gap: 8px; }
   .chip { border: 1px solid var(--line); background: var(--card); border-radius: 20px; padding: 6px 12px;
     font-size: 15px; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; }
-  .chips#eTimeChips { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
-  #eTimeChips .chip { justify-content: center; padding: 6px 0; }
-  .timeIn { font: inherit; font-size: 16px; color: var(--ink); background: var(--card); border: 1px solid var(--line);
+    .timeIn { font: inherit; font-size: 16px; color: var(--ink); background: var(--card); border: 1px solid var(--line);
     border-radius: 20px; padding: 6px 12px; width: 120px; text-align: center; outline: none; }
   .timeIn:focus { border-color: var(--accent); }
   .cat { flex: none; width: 26px; height: 26px; border-radius: 7px; display: grid; place-items: center; font-size: 15px; }
@@ -193,6 +191,18 @@
   .banner button.l { background: none; color: var(--muted); padding: 7px 4px; }
   .searchBox { position: sticky; top: 0; }
   .searchIn { width: 100%; margin-top: 12px; font: inherit; font-size: 17px; color: var(--ink); background: var(--card); border: 1px solid var(--accent); border-radius: 12px; padding: 11px 13px; outline: none; }
+  .srow { display: flex; align-items: center; gap: 8px; margin-top: 10px; }
+  .srow .sl { flex: none; width: 34px; font-size: 13px; color: var(--muted); }
+  .srow .chips { flex: 1; min-width: 0; }
+  .chips.row { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+  .chips.row::-webkit-scrollbar { display: none; }
+  .chips.row > * { flex: none; }
+  #itemSheet .chip { font-size: 14px; padding: 5px 11px; }
+  #itemSheet input[type=date] { font-size: 14px; padding: 4px 10px; min-height: 32px; }
+  #itemSheet .timeIn { width: 82px; font-size: 14px; padding: 5px 8px; }
+  .esec { display: none; margin-top: 10px; }
+  .esec.open { display: block; }
+  #eMore .chip.has { border-color: var(--accent); color: var(--accent); }
   .chip.on { background: var(--accent); color: var(--onaccent); border-color: var(--accent); }
   .sheet input[type=date], .sheet input[type=time] { font: inherit; font-size: 15px; color: var(--ink);
     background: var(--card); border: 1px solid var(--line); border-radius: 20px; padding: 6px 12px; min-height: 36px; }
@@ -249,24 +259,20 @@
 <!-- Aufgabe bearbeiten -->
 <div class="sheet" id="itemSheet">
   <input class="text" id="eText" enterkeyhint="done">
-  <div class="chips" style="margin-top:12px"><button class="chip" id="eStar">★ Wichtig</button><button class="chip" id="eTpl"></button></div>
-  <div class="lbl">Tag</div>
-  <div class="chips" id="eDays"></div>
-  <div class="lbl">Uhrzeit</div>
-  <div class="chips" id="eTimeChips"></div>
-  <div class="chips" style="margin-top:8px"><input id="eTime" class="timeIn" inputmode="numeric" maxlength="5" placeholder="z. B. 0800" autocomplete="off"><button class="chip" id="eNoTime">ohne</button></div>
-  <div id="eSeries" class="chips" style="margin-top:12px"></div>
-  <div class="lbl">Unterpunkte</div>
-  <ul id="eSubs" class="subs"></ul>
-  <div class="chips" style="margin-top:6px"><input id="eSubIn" class="subIn" placeholder="+ Unterpunkt" enterkeyhint="done" autocomplete="off"><button class="chip" id="eSplit">Aus Text aufteilen</button></div>
-  <div id="eRepBox"><div class="lbl">Wiederholen</div><div class="chips" id="eRep"></div></div>
-  <div class="lbl">Notiz</div>
-  <textarea id="eNote" rows="2" placeholder="z. B. Route, Link, Details"></textarea>
-  <div class="chips" id="eLinks" style="margin-top:6px"></div>
-  <div class="lbl">Kategorie</div>
-  <div class="chips" id="eCats"></div>
-  <div class="lbl">Gruppe</div>
-  <div class="chips" id="eGroups"></div>
+  <div class="srow"><span class="sl">Tag</span><div class="chips row" id="eDays"></div></div>
+  <div class="srow"><span class="sl">Zeit</span><div class="chips row" id="eTimeRow"><input id="eTime" class="timeIn" inputmode="numeric" maxlength="5" placeholder="0800" autocomplete="off"><button class="chip" id="eNoTime">ohne</button><span id="eTimeChips" style="display:contents"></span></div></div>
+  <div id="eSeries" class="chips" style="margin-top:10px;align-items:center"></div>
+  <div class="chips" id="eMore" style="margin-top:12px">
+    <button class="chip" id="eStar">★ Wichtig</button><button class="chip" id="eTpl"></button>
+    <button class="chip" data-sec="secNote">📝 Notiz</button><button class="chip" data-sec="secSubs">☑ Unterpunkte</button>
+    <button class="chip" data-sec="secRep">🔁 Wiederholen</button><button class="chip" data-sec="secCat">🏷 Kategorie</button><button class="chip" data-sec="secGrp">📁 Gruppe</button>
+  </div>
+  <div class="esec" id="secNote"><textarea id="eNote" rows="2" placeholder="Notiz, z. B. Route, Link, Details"></textarea><div class="chips" id="eLinks" style="margin-top:6px"></div></div>
+  <div class="esec" id="secSubs"><ul id="eSubs" class="subs"></ul>
+    <div class="chips" style="margin-top:6px"><input id="eSubIn" class="subIn" placeholder="+ Unterpunkt" enterkeyhint="done" autocomplete="off"><button class="chip" id="eSplit">Aus Text aufteilen</button></div></div>
+  <div class="esec" id="secRep"><div id="eRepBox"><div class="chips row" id="eRep"></div></div></div>
+  <div class="esec" id="secCat"><div class="chips" id="eCats"></div></div>
+  <div class="esec" id="secGrp"><div class="chips" id="eGroups"></div></div>
   <div class="actions"><button class="btnDel" id="eDel">Löschen</button><button class="btnDel" id="eEnd">Serie beenden</button><button class="btnOk" id="eOk">Fertig</button></div>
 </div>
 
@@ -1306,11 +1312,14 @@ function openItem(item) {
   item._orig = { date: item.date, text: item.text, time: item.time, star: item.star };
   item._origDate = item.date;
   $('eSubIn').value = '';
+  const open = { secNote: !!item.note, secSubs: !!(item.subs && item.subs.length), secRep: !!item.rep, secCat: false, secGrp: false };
+  Object.entries(open).forEach(([k, v]) => $(k).classList.toggle('open', v));
   $('eText').value = item.text;
   $('eTime').value = item.time || '';
   $('eNote').value = item.note || '';
   renderEdit();
   showSheet('itemSheet');
+  requestAnimationFrame(() => { const on = document.querySelector('#eTimeChips .chip.on'); if (on) on.scrollIntoView({ inline: 'center', block: 'nearest' }); });
 }
 function renderEdit() {
   const it = editing, t = today(), cur = it.date;
@@ -1346,12 +1355,16 @@ function renderEdit() {
     tw.append(c);
   });
   $('eNoTime').classList.toggle('on', !tc);
+  // Zusatz-Abschnitte: Knopf hervorheben, wenn Inhalt vorhanden
+  const has = { secNote: !!($('eNote').value.trim()), secSubs: !!(it.subs && it.subs.length), secRep: !!it.rep, secCat: !!it.cat, secGrp: !!it.group };
+  document.querySelectorAll('#eMore [data-sec]').forEach(b => { b.classList.toggle('has', has[b.dataset.sec]); b.classList.toggle('on', $(b.dataset.sec).classList.contains('open')); });
+  $('eMore').querySelector('[data-sec=secRep]').style.display = it.tpl ? 'none' : '';
   // Serie
   const sw = $('eSeries'); sw.replaceChildren();
   $('eEnd').style.display = it.tpl ? '' : 'none';
   if (it.tpl) {
-    sw.append(el('span', 'sub2', '🔁 Standardwoche · Änderung gilt für'));
-    [['all', 'alle künftigen ' + WD[wdIdx(parse(it.date))]], ['one', 'nur diesen Tag']].forEach(([k, l]) => {
+    sw.append(el('span', 'sub2', '🔁 Gilt für'));
+    [['all', 'alle ' + WD[wdIdx(parse(it.date))]], ['one', 'nur diesen Tag']].forEach(([k, l]) => {
       const c = el('button', 'chip' + (seriesScope === k ? ' on' : ''), l);
       c.onclick = () => { seriesScope = k; renderEdit(); };
       sw.append(c);
@@ -1435,6 +1448,12 @@ function closeItem() {
 $('eOk').onclick = closeItem;
 $('eText').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); closeItem(); } };
 $('eTime').oninput = renderEdit;
+$('eMore').addEventListener('click', e => {
+  const b = e.target.closest('[data-sec]'); if (!b) return;
+  const sec = $(b.dataset.sec); sec.classList.toggle('open');
+  renderEdit();
+  if (sec.classList.contains('open')) { const f = sec.querySelector('textarea, input'); if (f && (b.dataset.sec === 'secNote' || b.dataset.sec === 'secSubs')) f.focus(); sec.scrollIntoView({ block: 'nearest' }); }
+});
 $('eTime').onblur = () => { const t = parseTimeStr($('eTime').value); if (t) $('eTime').value = t; renderEdit(); };
 $('eNote').oninput = renderLinks;
 function renderLinks() {
