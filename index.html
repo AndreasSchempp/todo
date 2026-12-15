@@ -226,20 +226,28 @@
   .toast span { overflow: hidden; text-overflow: ellipsis; }
   .toast button { border: 0; background: none; color: #2f4fc4; font-weight: 600; cursor: pointer; }
 
-  /* ===== Ruhigere Darstellung ===== */
-  .fg { padding: 6px 8px 6px 12px; min-height: 44px; gap: 10px; font-size: 16px; }
+  /* ===== Ruhige Zeilen: Zeit | Text | Emoji | Kreis ===== */
+  .fg { padding: 8px 12px 8px 0; min-height: 46px; gap: 8px; font-size: 16px; }
   .grip { display: none; }
-  .chk { width: 22px; height: 22px; border-width: 1.5px; }
-  .cat { width: 18px; height: auto; background: none !important; font-size: 14px; opacity: .85; text-align: center; }
-  .time { background: none; padding: 0; font-weight: 500; font-size: 14px; }
+  .tcol { flex: none; width: 52px; text-align: right; font-size: 13px; color: var(--term); font-variant-numeric: tabular-nums; padding-right: 2px; }
+  .txt { line-height: 1.3; }
+  .txt .gdot { display: inline-block; width: 7px; height: 7px; margin: 0 7px 2px 0; vertical-align: middle; }
+  .cat { flex: none; width: 20px; background: none !important; font-size: 13px; opacity: .55; text-align: center; }
+  .chk { width: 20px; height: 20px; border: 1.5px solid color-mix(in srgb, var(--muted) 70%, transparent); margin-left: 2px; }
+  li.done .chk::after { width: 5px; height: 9px; border-width: 0 2px 2px 0; }
   li.timed .fg { background: var(--card); }
-  .star { opacity: .2; font-size: 17px; width: 28px; height: 28px; }
+  li.imp .fg { box-shadow: inset 3px 0 0 var(--star); }
+  li.imp .txt { font-weight: 600; }
+  li.done .tcol { color: var(--done); }
+  .prog { background: none; color: var(--muted); font-weight: 500; padding: 0; margin-left: 6px; }
+  .prog::before { content: '☑ '; }
+  .note { font-size: 12px; }
   li { border-bottom-color: color-mix(in srgb, var(--line) 60%, transparent); }
   section.k-buero .card, section.k-home .card, section.k-we .card, section.k-frei .card,
   section.k-feiertag .card, section.k-schwarzwald .card, section.k-kirchheim .card, section.k-urlaub .card { border-top: 0; }
   .dtype { font-size: 11px; padding: 0 7px; opacity: .85; }
   .head .t { font-size: 15px; }
-  .addRow { min-height: 38px; padding-left: 44px; }
+  .addRow { min-height: 38px; padding-left: 60px; }
   .addRow .open { font-size: 14px; opacity: .7; }
 </style>
 </head>
@@ -1020,21 +1028,16 @@ function row(item, mode) {
   const fg = el('div', 'fg');
   const grip = el('span', 'grip', '⋮⋮');
   if (mode === 'normal') { grip.onpointerdown = e => startDrag(e, item, li); li.dataset.dragok = '1'; }
-  else grip.style.visibility = 'hidden';
-  const chk = el('button', 'chk');
-  chk.setAttribute('aria-label', item.done ? 'Wieder öffnen' : 'Erledigt');
-  chk.onclick = () => toggleDone(item);
-  fg.append(grip, chk);
+  // Aufbau: Zeit-Spalte | Text | Emoji | Kreis
+  const tc = el('span', 'tcol', item.time || '');
+  fg.append(grip, tc);
+  const txt = el('div', 'txt');
   const g = item.group && grp(item.group);
-  if (g && state.view !== 'some') { const dot = el('span', 'gdot'); dot.style.background = g.color; dot.title = g.name; fg.append(dot); }
-  if (item.time) fg.append(el('span', 'time', item.time));
-  const ck = catOf(item);
-  if (!ck) fg.append(el('span', 'cat'));
-  if (ck) { const c = el('span', 'cat', CATS[ck][0]); c.style.background = 'color-mix(in srgb, ' + CATS[ck][2] + ' 22%, transparent)'; c.title = CATS[ck][1]; fg.append(c); }
-  const txt = el('div', 'txt', item.text);
-  if (item.subs && item.subs.length) txt.append(el('span', 'prog', '☑ ' + item.subs.filter(x => x.d).length + '/' + item.subs.length));
+  if (g && state.view !== 'some') { const dot = el('span', 'gdot'); dot.style.background = g.color; dot.title = g.name; txt.append(dot); }
+  txt.append(document.createTextNode(item.text));
+  if (item.subs && item.subs.length) txt.append(el('span', 'prog', item.subs.filter(x => x.d).length + '/' + item.subs.length));
   if (item.rep) txt.append(el('span', 'repb', '🔁'));
-  if (item.note) txt.append(el('span', 'note', '📝 ' + item.note.split('\n')[0]));
+  if (item.note) txt.append(el('span', 'note', item.note.split('\n')[0]));
   if (mode === 'list') txt.append(el('small', null, label(item.date)));
   txt.onclick = () => { if (Date.now() - suppressClick > 400) openItem(item); };
   fg.append(txt);
@@ -1043,10 +1046,14 @@ function row(item, mode) {
     q.onclick = () => { item.date = tIso(); save(); render(); };
     fg.append(q);
   }
-  const st = el('button', 'star', item.star ? '★' : '☆');
-  st.setAttribute('aria-label', 'Wichtig');
-  st.onclick = () => { item.star = !item.star; save(); render(); };
-  fg.append(st);
+  const ck = catOf(item);
+  const c = el('span', 'cat', ck ? CATS[ck][0] : '');
+  if (ck) c.title = CATS[ck][1];
+  fg.append(c);
+  const chk = el('button', 'chk');
+  chk.setAttribute('aria-label', item.done ? 'Wieder öffnen' : 'Erledigt');
+  chk.onclick = () => toggleDone(item);
+  fg.append(chk);
   li.append(bg, acts, fg);
   attachSwipe(li, fg, item);
   return li;
