@@ -225,6 +225,22 @@
   .toast.show { display: flex; }
   .toast span { overflow: hidden; text-overflow: ellipsis; }
   .toast button { border: 0; background: none; color: #2f4fc4; font-weight: 600; cursor: pointer; }
+
+  /* ===== Ruhigere Darstellung ===== */
+  .fg { padding: 6px 8px 6px 12px; min-height: 44px; gap: 10px; font-size: 16px; }
+  .grip { display: none; }
+  .chk { width: 22px; height: 22px; border-width: 1.5px; }
+  .cat { width: 18px; height: auto; background: none !important; font-size: 14px; opacity: .85; text-align: center; }
+  .time { background: none; padding: 0; font-weight: 500; font-size: 14px; }
+  li.timed .fg { background: var(--card); }
+  .star { opacity: .2; font-size: 17px; width: 28px; height: 28px; }
+  li { border-bottom-color: color-mix(in srgb, var(--line) 60%, transparent); }
+  section.k-buero .card, section.k-home .card, section.k-we .card, section.k-frei .card,
+  section.k-feiertag .card, section.k-schwarzwald .card, section.k-kirchheim .card, section.k-urlaub .card { border-top: 0; }
+  .dtype { font-size: 11px; padding: 0 7px; opacity: .85; }
+  .head .t { font-size: 15px; }
+  .addRow { min-height: 38px; padding-left: 44px; }
+  .addRow .open { font-size: 14px; opacity: .7; }
 </style>
 </head>
 <body>
@@ -1013,6 +1029,7 @@ function row(item, mode) {
   if (g && state.view !== 'some') { const dot = el('span', 'gdot'); dot.style.background = g.color; dot.title = g.name; fg.append(dot); }
   if (item.time) fg.append(el('span', 'time', item.time));
   const ck = catOf(item);
+  if (!ck) fg.append(el('span', 'cat'));
   if (ck) { const c = el('span', 'cat', CATS[ck][0]); c.style.background = 'color-mix(in srgb, ' + CATS[ck][2] + ' 22%, transparent)'; c.title = CATS[ck][1]; fg.append(c); }
   const txt = el('div', 'txt', item.text);
   if (item.subs && item.subs.length) txt.append(el('span', 'prog', '☑ ' + item.subs.filter(x => x.d).length + '/' + item.subs.length));

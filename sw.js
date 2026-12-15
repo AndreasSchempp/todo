@@ -1,5 +1,5 @@
 // Offline-Cache: App läuft auch ohne Netz. Bei Updates VERSION hochzählen.
-const VERSION = 'todo-v35';
+const VERSION = 'todo-v36';
 const FILES = ['./', 'index.html', 'manifest.json', 'icon-192.png', 'icon-512.png', 'apple-touch-icon.png', 'icon.svg'];
 
 self.addEventListener('install', e => {
