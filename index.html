@@ -10,7 +10,7 @@
 <title>Todo</title>
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
-<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="apple-touch-icon" href="apple-touch-icon-v2.png">
 <style>
   :root, [data-theme=blue] { --bg:#121417; --card:#1c1f24; --line:#2a2e35; --accent:#8fa8ff; --onaccent:#121417; }
   [data-theme=orange] { --bg:#18181a; --card:#252527; --line:#353538; --accent:#ff9f43; --onaccent:#18181a; }
@@ -273,11 +273,11 @@
 
 <main id="main"></main>
 
-<form class="quickbar" id="quick" autocomplete="off">
+<form class="quickbar" id="quick">
   <div class="inner">
     <div class="qprev" id="qprev"></div>
     <div class="row">
-      <input id="qin" placeholder="Neue Aufgabe" enterkeyhint="send">
+      <input id="qin" spellcheck="true" autocapitalize="sentences" autocorrect="on" placeholder="Neue Aufgabe" enterkeyhint="send">
       <button type="submit" aria-label="Hinzufügen">+</button>
     </div>
   </div>
@@ -287,7 +287,7 @@
 
 <!-- Aufgabe bearbeiten -->
 <div class="sheet" id="itemSheet">
-  <input class="text" id="eText" enterkeyhint="done">
+  <input class="text" id="eText" spellcheck="true" autocapitalize="sentences" autocorrect="on" enterkeyhint="done">
   <div class="srow"><span class="sl">Tag</span><div class="chips row" id="eDays"></div></div>
   <div class="srow"><span class="sl">Zeit</span><div class="chips row" id="eTimeRow"><input id="eTime" class="timeIn" inputmode="numeric" maxlength="5" placeholder="0800" autocomplete="off"><button class="chip" id="eNoTime">ohne</button><span id="eTimeChips" style="display:contents"></span></div></div>
   <div id="eSeries" class="chips" style="margin-top:10px;align-items:center"></div>
@@ -296,9 +296,9 @@
     <button class="chip" data-sec="secNote">📝 Notiz</button><button class="chip" data-sec="secSubs">☑ Unterpunkte</button>
     <button class="chip" data-sec="secRep">🔁 Wiederholen</button><button class="chip" data-sec="secCat">🏷 Kategorie</button><button class="chip" data-sec="secGrp">📁 Gruppe</button>
   </div>
-  <div class="esec" id="secNote"><textarea id="eNote" rows="2" placeholder="Notiz, z. B. Route, Link, Details"></textarea><div class="chips" id="eLinks" style="margin-top:6px"></div></div>
+  <div class="esec" id="secNote"><textarea id="eNote" spellcheck="true" autocapitalize="sentences" rows="2" placeholder="Notiz, z. B. Route, Link, Details"></textarea><div class="chips" id="eLinks" style="margin-top:6px"></div></div>
   <div class="esec" id="secSubs"><ul id="eSubs" class="subs"></ul>
-    <div class="chips" style="margin-top:6px"><input id="eSubIn" class="subIn" placeholder="+ Unterpunkt" enterkeyhint="done" autocomplete="off"><button class="chip" id="eSplit">Aus Text aufteilen</button></div></div>
+    <div class="chips" style="margin-top:6px"><input id="eSubIn" class="subIn" placeholder="+ Unterpunkt" enterkeyhint="done" spellcheck="true" autocapitalize="sentences"><button class="chip" id="eSplit">Aus Text aufteilen</button></div></div>
   <div class="esec" id="secRep"><div id="eRepBox"><div class="chips row" id="eRep"></div></div></div>
   <div class="esec" id="secCat"><div class="chips" id="eCats"></div></div>
   <div class="esec" id="secGrp"><div class="chips" id="eGroups"></div></div>
@@ -1070,6 +1070,7 @@ function addRow(drop) {
   r.append(btn);
   btn.onclick = () => {
     const inp = el('input');
+    inp.spellcheck = true; inp.setAttribute('autocapitalize', 'sentences'); inp.setAttribute('autocorrect', 'on');
     inp.placeholder = 'Neue Aufgabe'; inp.enterKeyHint = 'done';
     btn.replaceWith(inp); inp.focus();
     const commit = v => { const p = parseQuick(v, drop.date); if (p) { addParsed(p, drop.group); save(); } return p; };
