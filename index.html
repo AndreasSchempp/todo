@@ -1360,20 +1360,18 @@ function renderEdit() {
     b.style.display = ''; b.textContent = '↻ Jeden ' + WD[k];
     b.classList.toggle('on', state.template[k].some(x => (parseQuick(x, null) || {}).text?.toLowerCase() === txt));
   } else b.style.display = 'none';
-  // Tage
+  // Tage: gewähltes Datum immer sichtbar als erster, markierter Knopf
   const base = cur ? parse(cur) : t;
-  const opts = [['Heute', iso(t)], ['Morgen', iso(addDays(t, 1))], ['+1 Woche', iso(addDays(base < t ? t : base, 7))], ['Ohne Tag', null]];
   const w = $('eDays'); w.replaceChildren();
-  let matched = false;
-  opts.forEach(([l, v]) => {
-    const c = el('button', 'chip', l);
-    if (v === cur && l !== '+1 Woche') { c.classList.add('on'); matched = true; }
-    c.onclick = () => { it.date = v; renderEdit(); };
+  const isStd = cur === iso(t) || cur === iso(addDays(t, 1)) || cur === null;
+  if (!isStd) { const c = el('button', 'chip on', '📅 ' + WD[wdIdx(parse(cur))] + ' ' + fmtShort(parse(cur))); c.onclick = () => di.showPicker && di.showPicker(); w.append(c); }
+  [['Heute', iso(t)], ['Morgen', iso(addDays(t, 1))], ['+1 Woche', iso(addDays(base < t ? t : base, 7))], ['Ohne Tag', null]].forEach(([l, v]) => {
+    const c = el('button', 'chip' + (l !== '+1 Woche' && v === cur ? ' on' : ''), l);
+    c.onclick = () => { it.date = v; renderEdit(); w.scrollLeft = 0; };
     w.append(c);
   });
   const di = el('input'); di.type = 'date'; di.value = cur || '';
-  if (cur && !matched) di.style.borderColor = 'var(--accent)';
-  di.onchange = () => { it.date = di.value || null; renderEdit(); };
+  di.onchange = () => { it.date = di.value || null; renderEdit(); w.scrollLeft = 0; };
   w.append(di);
   // Uhrzeit
   const tw = $('eTimeChips'), tc = parseTimeStr($('eTime').value);
