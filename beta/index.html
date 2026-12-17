@@ -174,7 +174,9 @@
   section.grp.collapsed > .card { display: none; }
   .card { background: var(--card); border-radius: 14px; overflow: hidden; }
   .card.none { display: none; }
-  body.dragging .card.none { display: block; min-height: 40px; background: none; border: 1.5px dashed var(--line); }
+  section.droptarget > .card.none + *, section.droptarget > .dh { }
+  section.droptarget > .dh .dn { color: var(--accent); }
+  section.droptarget:has(> .card.none) > .dh { box-shadow: inset 0 -2px 0 var(--accent); }
   section.droptarget > .card { outline: 2px dashed var(--accent); outline-offset: 2px; }
   section.droptarget.collapsed > .dh { outline: 2px dashed var(--accent); border-radius: 12px; }
   .weekSep { margin: 22px 4px 0; display: flex; align-items: center; gap: 8px; font-size: 13px; }
@@ -253,7 +255,7 @@
   @keyframes flash { 0% { background: color-mix(in srgb, var(--accent) 35%, var(--card)); } 100% { background: var(--card); } }
   .dc.got { animation: got .7s ease; }
   @keyframes got { 0% { background: var(--accent); transform: scale(1.1); } 100% { transform: none; } }
-  .ghost { list-style: none; box-shadow: 0 14px 34px rgba(0,0,0,.75), 0 0 0 1.5px var(--accent); border-radius: 12px; overflow: hidden; transform: scale(1.03); }
+  .ghost { list-style: none; box-shadow: 0 14px 34px rgba(0,0,0,.75), 0 0 0 1.5px var(--accent); border-radius: 12px; overflow: hidden; }
   .ghost .fg { background: color-mix(in srgb, var(--accent) 10%, var(--card)); }
   .ghost.mini { width: 160px !important; border-radius: 18px; }
   .ghost.mini .fg { min-height: 34px; padding: 6px 12px; font-size: 14px; }
@@ -1240,12 +1242,12 @@ document.addEventListener('pointerdown', e => { if (openRow && !openRow.li.conta
 addEventListener('scroll', () => { if (openRow && !drag) closeOpenRow(); }, { passive: true });
 
 function attachSwipe(li, fg, item) {
-  let sx = 0, sy = 0, dx = 0, phase = 0, pid = null, lp = null, lp0 = null, base = 0;
+  let sx = 0, sy = 0, lx = 0, ly = 0, dx = 0, phase = 0, pid = null, lp = null, lp0 = null, base = 0;
   const stopPress = () => { clearTimeout(lp); clearTimeout(lp0); li.classList.remove('pressing'); pressing = false; };
   fg.addEventListener('pointerdown', e => {
     if (e.target.closest('.grip,.chk,.star,.quick') || drag) return;
     base = li.classList.contains('open') ? -ACTW : 0;
-    sx = e.clientX; sy = e.clientY; dx = 0; phase = 1; pid = e.pointerId;
+    sx = lx = e.clientX; sy = ly = e.clientY; dx = 0; phase = 1; pid = e.pointerId;
     clearTimeout(lp); clearTimeout(lp0);
     if (li.dataset.dragok && !base) {
       pressing = true;
@@ -1254,12 +1256,13 @@ function attachSwipe(li, fg, item) {
         li.classList.remove('pressing');
         if (phase !== 1) return;
         phase = 0;
-        beginDrag(sx, sy, item, li);
+        beginDrag(lx, ly, item, li);
       }, 300);
     }
   });
   fg.addEventListener('pointermove', e => {
     if (!phase || e.pointerId !== pid) return;
+    lx = e.clientX; ly = e.clientY;
     const mx = e.clientX - sx, my = e.clientY - sy;
     if (Math.abs(mx) > 10 || Math.abs(my) > 10) stopPress();
     if (phase === 1) {
@@ -1320,13 +1323,13 @@ function beginDrag(x, y, item, li) {
   document.body.append(ghost);
   document.body.classList.add('dragging');
   li.classList.add('dragsrc');
-  drag = { item, li, ghost, mark: el('div', 'dropmark'), offY: y - r.top, left0: r.left, sec: null, cell: null, before: null, y, x };
+  drag = { item, li, ghost, mark: el('div', 'dropmark'), offY: y - r.top, offX: x - r.left, x0: x, y0: y, armed: false, left0: r.left, sec: null, cell: null, before: null, y, x };
   pressing = false;
   drag.h2 = $('h2').textContent; $('h2').textContent = '↑ auf einen Tag ziehen';
   moveDrag();
   // Auto-Scrollen: je näher am Rand, desto schneller
   drag.timer = setInterval(() => {
-    if (!drag) return;
+    if (!drag || !drag.armed) return;
     const hb = $('hdr').getBoundingClientRect().bottom, bottom = innerHeight - $('quick').offsetHeight;
     let v = 0;
     if (drag.y > hb && drag.y < hb + 70) v = -Math.ceil((hb + 70 - drag.y) / 3);
@@ -1346,7 +1349,8 @@ function moveDrag() {
   const d = drag, mini = d.y < $('hdr').getBoundingClientRect().bottom;
   // Über dem Kopf wird die Aufgabe klein, damit man die Tage im Streifen sieht
   d.ghost.classList.toggle('mini', mini);
-  d.ghost.style.left = (mini ? Math.min(Math.max(d.x - 80, 8), innerWidth - 168) : d.left0) + 'px';
+  if (!d.armed && Math.hypot(d.x - d.x0, d.y - d.y0) > 24) d.armed = true;
+  d.ghost.style.left = (mini ? Math.min(Math.max(d.x - 80, 8), innerWidth - 168) : d.x - d.offX) + 'px';
   d.ghost.style.top = (mini ? d.y + 28 : d.y - d.offY) + 'px';
   const elx = document.elementFromPoint(Math.min(Math.max(d.x, 6), innerWidth - 6), d.y);
   const cell = elx && elx.closest('.dc[data-cell]');
