@@ -248,12 +248,18 @@
   li.done .cat, li.done .gdot { opacity: .3; }
   .quick { flex: none; border: 1px solid var(--line); background: none; border-radius: 8px; font-size: 13px; padding: 4px 8px; color: var(--accent); cursor: pointer; }
   li.dragsrc { opacity: .25; }
-  .ghost { list-style: none; box-shadow: 0 10px 30px rgba(0,0,0,.7); border-radius: 12px; overflow: hidden; }
+  li.pressing .fg { background: color-mix(in srgb, var(--accent) 12%, var(--card)); transition: background .18s; }
+  li.flash .fg { animation: flash .9s ease; }
+  @keyframes flash { 0% { background: color-mix(in srgb, var(--accent) 35%, var(--card)); } 100% { background: var(--card); } }
+  .dc.got { animation: got .7s ease; }
+  @keyframes got { 0% { background: var(--accent); transform: scale(1.1); } 100% { transform: none; } }
+  .ghost { list-style: none; box-shadow: 0 14px 34px rgba(0,0,0,.75), 0 0 0 1.5px var(--accent); border-radius: 12px; overflow: hidden; transform: scale(1.03); }
+  .ghost .fg { background: color-mix(in srgb, var(--accent) 10%, var(--card)); }
   .ghost.mini { width: 160px !important; border-radius: 18px; }
   .ghost.mini .fg { min-height: 34px; padding: 6px 12px; font-size: 14px; }
   .ghost.mini .cat, .ghost.mini .tcol, .ghost.mini .note, .ghost.mini .chk, .ghost.mini small, .ghost.mini .prog { display: none; }
   .ghost.mini .txt { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .dropmark { height: 3px; background: var(--accent); margin: -1px 12px; border-radius: 2px; position: relative; z-index: 2; }
+  .dropmark { height: 4px; background: var(--accent); margin: -1px 12px; border-radius: 2px; position: relative; z-index: 2; }
 
   /* ================= Eingabezeile ================= */
   form.quickbar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 8; background: var(--bg);
@@ -1153,7 +1159,7 @@ function row(item, mode) {
   mkAct('a-del', '🗑', 'Löschen', () => removeItems([item], 'Gelöscht: ' + item.text));
   const fg = el('div', 'fg');
   const grip = el('span', 'grip', '⋮⋮');
-  if (mode === 'normal') { grip.onpointerdown = e => startDrag(e, item, li); li.dataset.dragok = '1'; }
+  if (mode === 'normal' || (mode === 'list' && !item.done)) { grip.onpointerdown = e => startDrag(e, item, li); li.dataset.dragok = '1'; }
   // Aufbau: Zeit-Spalte | Text | Emoji | Kreis
   const tc = el('span', 'tcol', item.time || '');
   fg.append(grip, tc);
@@ -1234,22 +1240,28 @@ document.addEventListener('pointerdown', e => { if (openRow && !openRow.li.conta
 addEventListener('scroll', () => { if (openRow && !drag) closeOpenRow(); }, { passive: true });
 
 function attachSwipe(li, fg, item) {
-  let sx = 0, sy = 0, dx = 0, phase = 0, pid = null, lp = null, base = 0;
+  let sx = 0, sy = 0, dx = 0, phase = 0, pid = null, lp = null, lp0 = null, base = 0;
+  const stopPress = () => { clearTimeout(lp); clearTimeout(lp0); li.classList.remove('pressing'); pressing = false; };
   fg.addEventListener('pointerdown', e => {
     if (e.target.closest('.grip,.chk,.star,.quick') || drag) return;
     base = li.classList.contains('open') ? -ACTW : 0;
     sx = e.clientX; sy = e.clientY; dx = 0; phase = 1; pid = e.pointerId;
-    clearTimeout(lp);
-    if (li.dataset.dragok && !base) lp = setTimeout(() => {
-      if (phase !== 1) return;
-      phase = 0;
-      beginDrag(sx, sy, item, li);
-    }, 380);
+    clearTimeout(lp); clearTimeout(lp0);
+    if (li.dataset.dragok && !base) {
+      pressing = true;
+      lp0 = setTimeout(() => { if (phase === 1) li.classList.add('pressing'); }, 120);
+      lp = setTimeout(() => {
+        li.classList.remove('pressing');
+        if (phase !== 1) return;
+        phase = 0;
+        beginDrag(sx, sy, item, li);
+      }, 300);
+    }
   });
   fg.addEventListener('pointermove', e => {
     if (!phase || e.pointerId !== pid) return;
     const mx = e.clientX - sx, my = e.clientY - sy;
-    if (Math.abs(mx) > 8 || Math.abs(my) > 8) clearTimeout(lp);
+    if (Math.abs(mx) > 10 || Math.abs(my) > 10) stopPress();
     if (phase === 1) {
       if (Math.abs(my) > 10 && Math.abs(my) > Math.abs(mx)) { phase = 0; return; }
       if (Math.abs(mx) < 12) return;
@@ -1265,7 +1277,7 @@ function attachSwipe(li, fg, item) {
     li.classList.toggle('sw-go', pos > 90);
   });
   fg.addEventListener('pointerup', () => {
-    clearTimeout(lp);
+    stopPress();
     if (phase === 2) {
       suppressClick = Date.now();
       const pos = base + dx;
@@ -1288,7 +1300,7 @@ function attachSwipe(li, fg, item) {
     phase = 0;
   });
   fg.addEventListener('pointercancel', () => {
-    clearTimeout(lp);
+    stopPress();
     if (phase === 2 && !li.classList.contains('open')) { fg.style.transform = ''; li.classList.remove('sw-r', 'sw-l', 'sw-go'); }
     phase = 0;
   });
@@ -1309,20 +1321,25 @@ function beginDrag(x, y, item, li) {
   document.body.classList.add('dragging');
   li.classList.add('dragsrc');
   drag = { item, li, ghost, mark: el('div', 'dropmark'), offY: y - r.top, left0: r.left, sec: null, cell: null, before: null, y, x };
+  pressing = false;
+  drag.h2 = $('h2').textContent; $('h2').textContent = '↑ auf einen Tag ziehen';
   moveDrag();
+  // Auto-Scrollen: je näher am Rand, desto schneller
   drag.timer = setInterval(() => {
     if (!drag) return;
-    const hb = $('hdr').getBoundingClientRect().bottom;
-    if (drag.y > hb && drag.y < hb + 56) { scrollBy(0, -10); moveDrag(); }
-    else if (drag.y > innerHeight - 140) { scrollBy(0, 10); moveDrag(); }
+    const hb = $('hdr').getBoundingClientRect().bottom, bottom = innerHeight - $('quick').offsetHeight;
+    let v = 0;
+    if (drag.y > hb && drag.y < hb + 70) v = -Math.ceil((hb + 70 - drag.y) / 3);
+    else if (drag.y > bottom - 90) v = Math.ceil((drag.y - (bottom - 90)) / 3);
+    if (v) { scrollBy(0, Math.max(-26, Math.min(26, v))); moveDrag(); }
   }, 16);
-  if (navigator.vibrate) navigator.vibrate(15);
+  if (navigator.vibrate) navigator.vibrate(18);
 }
 // Während des Ziehens: Bewegung global verfolgen, Scrollen des Browsers unterdrücken
 addEventListener('pointermove', ev => { if (!drag) return; drag.x = ev.clientX; drag.y = ev.clientY; moveDrag(); });
 addEventListener('pointerup', () => { if (drag) endDrag(true); });
 addEventListener('pointercancel', () => { if (drag) endDrag(true); });
-document.addEventListener('touchmove', ev => { if (drag || pressing) ev.preventDefault(); }, { passive: false });
+document.addEventListener('touchmove', ev => { if (drag) ev.preventDefault(); }, { passive: false });
 document.addEventListener('contextmenu', ev => { if (drag || pressing) ev.preventDefault(); });
 let pressing = false;
 function moveDrag() {
@@ -1363,6 +1380,7 @@ function endDrag(ok) {
   document.body.classList.remove('dragging');
   document.querySelectorAll('section.droptarget').forEach(s => s.classList.remove('droptarget'));
   document.querySelectorAll('.dc.over').forEach(c => c.classList.remove('over'));
+  $('h2').textContent = d.h2 || '';
   drag = null;
   if (ok && d.cell) {                       // auf einen Tag im Streifen (oder „Ohne Tag“) fallen gelassen
     const to = d.cell.dataset.ds || null, it = d.item, from = it.date;
@@ -1370,7 +1388,7 @@ function endDrag(ok) {
     detachSeries(it, from);
     it.date = to; it.order = nextOrder(to, it.group);
     if (to && it.time) placeByTime(it);
-    save(); render();
+    save(); render(); flashDrop(it.id, to);
     showToast(it.text + ' → ' + (to ? label(to) : 'Ohne Tag'), true);
     return;
   }
@@ -1384,8 +1402,16 @@ function endDrag(ok) {
     ids.splice(ix < 0 ? ids.length : ix, 0, it.id);
     ids.forEach((id, k) => { const x = byId(id); if (x) x.order = k + 1; });
     save();
+    render(); flashDrop(it.id, it.date);
+    return;
   }
   render();
+}
+function flashDrop(id, ds) {
+  const row = document.querySelector('li[data-id="' + id + '"]');
+  if (row) { row.classList.add('flash'); setTimeout(() => row.classList.remove('flash'), 900); }
+  const cell = document.querySelector('#strip .dc[data-ds="' + (ds || '') + '"]');
+  if (cell) { cell.classList.add('got'); setTimeout(() => cell.classList.remove('got'), 700); }
 }
 
 /* ================= Aufgabe bearbeiten ================= */
