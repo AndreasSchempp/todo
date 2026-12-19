@@ -18,7 +18,7 @@
   [data-theme=green]  { --bg:#000000; --card:#111413; --line:#232826; --accent:#3ddc97; --onaccent:#000000; }
   [data-theme=petrol] { --bg:#14181a; --card:#1f2629; --line:#2f383d; --accent:#2ec4b6; --onaccent:#0c1416; }
   :root { color-scheme: dark; --ink:#ececec; --muted:#8b8f96; --done:#5a5e66; --warn:#f07167;
-    --star:#f2c14e; --term:#c49bff; --buero:#6ea8fe; --home:#5fd0a0; --we:#f0a35e; --frei:#e58fd0; --schwarzwald:#6fbf73; --kirchheim:#d4a373; --urlaub:#4fc3f7; }
+    --star:#f2c14e; --wk:#8ab4f8; --term:#c49bff; --buero:#6ea8fe; --home:#5fd0a0; --we:#f0a35e; --frei:#e58fd0; --schwarzwald:#6fbf73; --kirchheim:#d4a373; --urlaub:#4fc3f7; }
   :root { --hh: 118px; }
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   html, body { margin: 0; background: var(--bg); color: var(--ink);
@@ -184,10 +184,10 @@
   .weekSep { margin: 22px 4px 0; display: flex; align-items: center; gap: 8px; font-size: 13px; }
   .weekSep .k { color: var(--accent); font-weight: 700; white-space: nowrap; }
   .weekSep .r { color: var(--muted); white-space: nowrap; }
-  .weekSep .th { color: color-mix(in srgb, var(--star) 80%, var(--ink)); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; border: 0; background: none; font: inherit; padding: 0; cursor: pointer; }
+  .weekSep .th { color: color-mix(in srgb, var(--wk) 85%, var(--ink)); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; border: 0; background: none; font: inherit; padding: 0; cursor: pointer; }
   .weekSep .th.add { color: var(--muted); opacity: .55; }
   .wkTheme { display: block; width: 100%; margin: 6px 0 0; padding: 5px 10px; border: 0; border-radius: 10px; text-align: left; cursor: pointer;
-    background: color-mix(in srgb, var(--star) 9%, transparent); color: color-mix(in srgb, var(--star) 80%, var(--ink)); font-size: 13px;
+    background: color-mix(in srgb, var(--wk) 10%, transparent); color: color-mix(in srgb, var(--wk) 85%, var(--ink)); font-size: 13px; border-left: 3px solid color-mix(in srgb, var(--wk) 60%, transparent);
     white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .weekSep::after { content: ''; flex: 1; height: 1px; background: color-mix(in srgb, var(--accent) 35%, transparent); }
   .odbar { width: 100%; display: flex; align-items: center; gap: 8px; border: 0; cursor: pointer; text-align: left;
@@ -253,6 +253,7 @@
   .cat { flex: none; width: 20px; font-size: 13px; opacity: .55; text-align: center; background: none; }
   li.imp .fg { box-shadow: inset 3px 0 0 var(--star); }
   li.imp .txt { font-weight: 600; }
+  li.wkly .fg { background: color-mix(in srgb, var(--accent) 7%, var(--card)); }
   /* Tageshighlight: das Hauptprogramm des Tages */
   li.hl .fg { background: linear-gradient(100deg, color-mix(in srgb, var(--star) 24%, var(--card)), color-mix(in srgb, var(--star) 6%, var(--card))); box-shadow: inset 3px 0 0 var(--star); padding-top: 14px; padding-bottom: 14px; }
   li.hl .txt { font-size: 17px; font-weight: 700; }
@@ -912,7 +913,7 @@ function renderHeader() {
   $('searchBtn').innerHTML = search ? '✕' : SEARCH_SVG;
   $('undoTop').hidden = !undoStack.length;
   const th = !search && state.weekThemes[iso(stripWs)];
-  $('wkTheme').hidden = !th; if (th) $('wkTheme').textContent = '✨ ' + th;
+  $('wkTheme').hidden = !th; if (th) $('wkTheme').textContent = '🎯 Woche: ' + th;
   if (!search) renderStrip();
   setHH();
 }
@@ -1048,7 +1049,7 @@ function renderPlan(out) {
 function weekSep(ws) {
   const d = el('div', 'weekSep');
   d.append(el('span', 'k', 'KW ' + isoWeek(ws)), el('span', 'r', rangeText(ws) + ' · ' + weekRel(ws)));
-  const th = state.weekThemes[iso(ws)], b = el('button', 'th' + (th ? '' : ' add'), th ? '✨ ' + th : '+ Thema');
+  const th = state.weekThemes[iso(ws)], b = el('button', 'th' + (th ? '' : ' add'), th ? '🎯 ' + th : '+ Thema');
   b.onclick = () => openTheme(iso(ws));
   d.append(b);
   return d;
@@ -1200,7 +1201,7 @@ function postponeTarget(item) {
 }
 
 function row(item, mode) {
-  const li = el('li', [item.done ? 'done' : '', item.star ? 'imp' : '', item.time ? 'timed' : '', item.hl && !item.done && mode === 'normal' ? 'hl' : ''].join(' '));
+  const li = el('li', [item.done ? 'done' : '', item.star ? 'imp' : '', item.time ? 'timed' : '', item.tpl && !item.done ? 'wkly' : '', item.hl && !item.done && mode === 'normal' ? 'hl' : ''].join(' '));
   li.dataset.id = item.id;
   const bg = el('div', 'swbg');
   bg.append(el('span', 'l', item.done ? '↺ Wieder offen' : '✓ Erledigt'));
