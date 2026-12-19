@@ -991,24 +991,29 @@ function render() {
 
 function renderPlan(out) {
   const t = today(), S = planStart(), isCurStart = iso(weekStart) === curWeek();
+  // Heute steht ganz oben; Hinweise (Überfällig, Im Blick, Backup) folgen direkt darunter
+  const extras = [];
   if (isCurStart) {
-    if (wdIdx(t) > 0) {
-      const pl = el('button', 'pastLink', state.showPast ? '↑ Frühere Tage ausblenden'
-        : '↑ ' + WD[0] + (wdIdx(t) > 1 ? '–' + WD[wdIdx(t) - 1] : '') + ' anzeigen');
-      pl.onclick = () => { state.showPast = !state.showPast; save(); render(); };
-      out.push(pl);
-    }
-    const bb = backupBanner(); if (bb) out.push(bb);
     const od = overdueItems();
-    if (od.length) out.push(overdueBar(od));
-    const ib = inBlick(); if (ib) out.push(ib);
+    if (od.length) extras.push(overdueBar(od));
+    const ib = inBlick(); if (ib) extras.push(ib);
+    const bb = backupBanner(); if (bb) extras.push(bb);
+    if (wdIdx(t) > 0) {
+      const rng = WD[0] + (wdIdx(t) > 1 ? '–' + WD[wdIdx(t) - 1] : '');
+      const pl = el('button', 'pastLink', state.showPast ? '↑ Frühere Tage ausblenden' : 'Frühere Tage (' + rng + ') anzeigen');
+      pl.onclick = () => { state.showPast = !state.showPast; save(); render(); };
+      state.showPast ? out.push(pl) : extras.push(pl);
+    }
   }
   autoFill(monday(S));
+  const ts = iso(t);
   for (let k = 0; k < daysCount; k++) {
     const d = addDays(S, k);
     if (wdIdx(d) === 0) { autoFill(d); if (k > 0) out.push(weekSep(d)); }
     out.push(daySection(d));
+    if (iso(d) === ts) out.push(...extras.splice(0));
   }
+  out.push(...extras);
   out.push(moreSentinel('…', () => { daysCount += 14; }));
 }
 function weekSep(ws) {
