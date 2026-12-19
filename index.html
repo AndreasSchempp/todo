@@ -248,6 +248,11 @@
   .cat { flex: none; width: 20px; font-size: 13px; opacity: .55; text-align: center; background: none; }
   li.imp .fg { box-shadow: inset 3px 0 0 var(--star); }
   li.imp .txt { font-weight: 600; }
+  /* Tageshighlight: das Hauptprogramm des Tages */
+  li.hl .fg { background: linear-gradient(100deg, color-mix(in srgb, var(--star) 24%, var(--card)), color-mix(in srgb, var(--star) 6%, var(--card))); box-shadow: inset 3px 0 0 var(--star); padding-top: 14px; padding-bottom: 14px; }
+  li.hl .txt { font-size: 17px; font-weight: 700; }
+  li.hl .hlb { display: block; font-size: 10.5px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--star); margin-bottom: 2px; }
+  .bchip.hlc { border-color: var(--star); }
   li.done .txt, li.done .tcol { color: var(--done); text-decoration: line-through; }
   li.done .cat, li.done .gdot { opacity: .3; }
   .quick { flex: none; border: 1px solid var(--line); background: none; border-radius: 8px; font-size: 13px; padding: 4px 8px; color: var(--accent); cursor: pointer; }
@@ -320,7 +325,7 @@
   <div class="srow"><span class="sl">Zeit</span><div class="chips row" id="eTimeRow"><label class="chip clock" id="eClockLbl">🕒 <span id="eClockTxt">Uhr…</span><input type="time" id="eClock" step="300"></label><input id="eTime" class="timeIn" inputmode="numeric" maxlength="5" placeholder="0800" autocomplete="off"><button class="chip" id="eNoTime">ohne</button><span id="eTimeChips" style="display:contents"></span></div></div>
   <div id="eSeries" class="chips" style="margin-top:10px;align-items:center"></div>
   <div class="chips" id="eMore" style="margin-top:12px">
-    <button class="chip" id="eStar">★ Wichtig</button><button class="chip" id="eTpl"></button>
+    <button class="chip" id="eHl">✨ Highlight</button><button class="chip" id="eStar">★ Wichtig</button><button class="chip" id="eTpl"></button>
     <button class="chip" data-sec="secNote">📝 Notiz</button><button class="chip" data-sec="secSubs">☑ Unterpunkte</button>
     <button class="chip" data-sec="secRep">🔁 Wiederholen</button><button class="chip" data-sec="secCat">🏷 Kategorie</button><button class="chip" data-sec="secGrp">📁 Gruppe</button>
   </div>
@@ -904,7 +909,9 @@ function renderStrip() {
     b.dataset.ds = ds; b.dataset.cell = '1';
     b.append(el('span', 'wd', WD[k]), el('span', 'dn', String(d.getDate())), el('span', 'cnt', open ? String(open) : ''));
     if (pl) { const pd = el('span', 'pl'); pd.style.background = 'var(--' + pl + ')'; b.append(pd); }
-    b.title = WDL[k] + ' ' + fmtShort(d) + ' · ' + kindLabel(kc, ds);
+    const hli = state.items.find(i => i.date === ds && i.hl && !i.done);
+    if (hli) b.querySelector('.cnt').textContent = '✨' + (open > 1 ? open : '');
+    b.title = WDL[k] + ' ' + fmtShort(d) + ' · ' + kindLabel(kc, ds) + (hli ? ' · ✨ ' + hli.text : '');
     b.onclick = () => gotoDay(ds);
     s.append(b);
   }
@@ -1023,7 +1030,7 @@ function weekSep(ws) {
 }
 function daySection(d) {
   const ds = iso(d), k = wdIdx(d), kc = dayKind(ds), pl = dayPlace(ds);
-  const items = state.items.filter(i => i.date === ds).sort(sortItems);
+  const items = state.items.filter(i => i.date === ds).sort((a, b) => (!!(b.hl && !b.done) - !!(a.hl && !a.done)) || sortItems(a, b));
   const diff = Math.round((d - today()) / 864e5);
   const s = el('section', 'day k-' + kc + (diff === 0 ? ' today' : '') + (diff < 0 ? ' past' : ''));
   s.id = 'd-' + ds; s.dataset.ds = ds; s.dataset.drop = JSON.stringify({ date: ds });
@@ -1083,7 +1090,7 @@ function overdueBar(od) {
 // Wichtiges nach dieser Woche und Gruppen-Fristen als eine Zeile
 function inBlick() {
   const t = today(), endWeek = iso(addDays(monday(t), 6)), lim = iso(addDays(t, 14));
-  const stars = state.items.filter(i => i.star && !i.done && i.date && i.date > endWeek).sort(byDate);
+  const stars = state.items.filter(i => (i.star || i.hl) && !i.done && i.date && i.date > endWeek).sort(byDate);
   const gs = state.groups.filter(g => g.due && g.due <= lim && state.items.some(i => i.group === g.id && !i.done)).sort((a, b) => a.due.localeCompare(b.due));
   if (!stars.length && !gs.length) return null;
   const w = el('div', 'blick');
@@ -1095,8 +1102,8 @@ function inBlick() {
     w.append(c);
   });
   stars.forEach(i => {
-    const c = el('button', 'bchip');
-    c.append(document.createTextNode(i.text), el('small', null, label(i.date)));
+    const c = el('button', 'bchip' + (i.hl ? ' hlc' : ''));
+    c.append(document.createTextNode((i.hl ? '✨ ' : '') + i.text), el('small', null, label(i.date)));
     c.onclick = () => openItem(i);
     w.append(c);
   });
@@ -1168,7 +1175,7 @@ function postponeTarget(item) {
 }
 
 function row(item, mode) {
-  const li = el('li', [item.done ? 'done' : '', item.star ? 'imp' : '', item.time ? 'timed' : ''].join(' '));
+  const li = el('li', [item.done ? 'done' : '', item.star ? 'imp' : '', item.time ? 'timed' : '', item.hl && !item.done && mode === 'normal' ? 'hl' : ''].join(' '));
   li.dataset.id = item.id;
   const bg = el('div', 'swbg');
   bg.append(el('span', 'l', item.done ? '↺ Wieder offen' : '✓ Erledigt'));
@@ -1186,6 +1193,7 @@ function row(item, mode) {
   const txt = el('div', 'txt');
   const g = item.group && grp(item.group);
   if (g && state.view !== 'some') { const dot = el('span', 'gdot'); dot.style.background = g.color; dot.title = g.name; txt.append(dot); }
+  if (item.hl && !item.done && mode === 'normal') txt.append(el('span', 'hlb', '✨ Highlight des Tages'));
   txt.append(document.createTextNode(item.text));
   if (item.subs && item.subs.length) txt.append(el('span', 'prog', item.subs.filter(x => x.d).length + '/' + item.subs.length));
   if (item.rep) txt.append(el('span', 'repb', '🔁'));
@@ -1459,6 +1467,7 @@ function openItem(item) {
 function renderEdit() {
   const it = editing, t = today(), cur = it.date;
   $('eStar').classList.toggle('on', !!it.star);
+  $('eHl').classList.toggle('on', !!it.hl); $('eHl').style.display = it.date ? '' : 'none';
   const b = $('eTpl');
   if (cur) {
     const k = wdIdx(parse(cur)), txt = ($('eText').value.trim() || it.text).toLowerCase();
@@ -1566,6 +1575,8 @@ function closeItem() {
     if (editing.tpl && editing.date !== o.date) detachSeries(editing, o.date);
     if (nt !== editing.time || editing.date !== editing._origDate) { editing.time = nt; placeByTime(editing); }
     delete editing._origDate; delete editing._orig;
+    if (!editing.date) delete editing.hl;
+    if (editing.hl) state.items.forEach(x => { if (x !== editing && x.date === editing.date && x.hl) delete x.hl; }); else delete editing.hl;
     if (editing.tpl) {
       const changed = editing.text !== o.text || editing.time !== o.time || editing.star !== o.star;
       if (changed && seriesScope === 'all') {
@@ -1607,6 +1618,7 @@ function renderLinks() {
 }
 $('eNoTime').onclick = () => { $('eTime').value = ''; renderEdit(); };
 $('eStar').onclick = () => { editing.star = !editing.star; renderEdit(); };
+$('eHl').onclick = () => { editing.hl = !editing.hl; renderEdit(); };
 $('eTpl').onclick = () => {
   const k = wdIdx(parse(editing.date)), txt = $('eText').value.trim() || editing.text;
   const list = state.template[k], ix = list.findIndex(x => tplKey(x) === txt.toLowerCase());
