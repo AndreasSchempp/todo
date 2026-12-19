@@ -435,6 +435,16 @@ function catOf(item) {
   return null;
 }
 /* Uhrzeit aus 0800, 800, 8, 8:00, 08.00 */
+function splitTime(text, allow4) {   // allow4: auch „1030 …“ (nicht bei automatischer Korrektur, wegen Jahreszahlen)
+  let t = (text || '').trim(), time = null, m;
+  const ok = v => { const r = parseTimeStr(v); return r ? r : null; };
+  if ((m = t.match(/^(\d{1,2}[:.]\d{2})(?:\s*uhr)?\s+(.+)$/i)) && ok(m[1])) { time = ok(m[1]); t = m[2]; }
+  else if ((m = t.match(/^(\d{1,2})\s*uhr\s+(.+)$/i)) && ok(m[1])) { time = ok(m[1]); t = m[2]; }
+  else if (allow4 && (m = t.match(/^(\d{4})\s+(.+)$/)) && ok(m[1])) { time = ok(m[1]); t = m[2]; }
+  else if ((m = t.match(/^(.+?)\s+(?:um|ab)\s+(\d{1,2}(?:[:.]\d{2})?|\d{3,4})(?:\s*uhr)?$/i)) && ok(m[2])) { time = ok(m[2]); t = m[1]; }
+  else if ((m = t.match(/^(.+?)\s+(\d{1,2}[:.]\d{2})(?:\s*uhr)?$/i)) && ok(m[2])) { time = ok(m[2]); t = m[1]; }
+  return { text: t.replace(/^[:,\-–]\s*/, '').trim(), time };
+}
 function parseTimeStr(v) {
   v = (v || '').trim().toLowerCase().replace(/\s*uhr$/, '');
   if (!v) return '';
@@ -503,6 +513,7 @@ function load(obj) {
     s.items = s.items.filter(i => !(i.auto && /^büro$/i.test(i.text.trim()) && !i.done));
   }
   if (!s.dayKinds) s.dayKinds = {};
+  s.items.forEach(i => { const st = splitTime(i.text); if (st.time && st.text) { i.text = st.text; i.time = st.time; if (i.tpl) i.tpl = st.text.toLowerCase(); } });
   if (!s.tplSkip) s.tplSkip = {};
   s.items.forEach(i => { if (i.auto && i.tpl === undefined) i.tpl = i.text.toLowerCase(); });
   if (!s.dayPlaces) {   // Ort ist unabhängig von der Tagesart (z. B. Homeoffice in Kirchheim)
@@ -1538,6 +1549,8 @@ function renderEdit() {
 }
 function closeItem() {
   if (editing) {
+    const st = splitTime($('eText').value, true);
+    if (st.time && st.text) { $('eText').value = st.text; $('eTime').value = st.time; }
     const v = $('eText').value.trim();
     if (v) editing.text = v;
     const pt = parseTimeStr($('eTime').value);
