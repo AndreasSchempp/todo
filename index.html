@@ -539,6 +539,7 @@ function load(obj) {
   }
   if (!s.dayKinds) s.dayKinds = {};
   if (!s.weekThemes) s.weekThemes = {};
+  s.showPast = false;   // Frühere Tage nur bis zum nächsten Öffnen – standardmäßig steht Heute oben
   s.items.forEach(i => { const st = splitTime(i.text); if (st.time && st.text) { i.text = st.text; i.time = st.time; if (i.tpl) i.tpl = st.text.toLowerCase(); } });
   if (!s.tplSkip) s.tplSkip = {};
   s.items.forEach(i => { if (i.auto && i.tpl === undefined) i.tpl = i.text.toLowerCase(); });
@@ -1991,8 +1992,12 @@ function showToast(msg, undoFn) {
 $('undoBtn').onclick = () => { undo = null; $('toast').classList.remove('show'); globalUndo(); };
 $('undoTop').onclick = globalUndo;
 
+let hiddenAt = 0;
 document.addEventListener('visibilitychange', () => {
-  if (document.hidden || document.querySelector('.sheet.show') || drag) return;
+  if (document.hidden) { hiddenAt = Date.now(); return; }
+  if (document.querySelector('.sheet.show') || drag) return;
+  // Nach längerer Pause wieder wie frisch geöffnet: Heute oben
+  if (hiddenAt && Date.now() - hiddenAt > 10 * 60e3) { weekStart = stripWs = monday(today()); daysCount = 14; state.showPast = false; state.view = state.view === 'search' ? 'plan' : state.view; scrollTo(0, 0); }
   try { const raw = localStorage.getItem(KEY); if (raw && raw !== JSON.stringify(state)) { state = load(); lastSnap = snap(); } } catch (e) {}
   if (lastDay && lastDay !== tIso()) { weekStart = stripWs = monday(today()); daysCount = 14; state.showPast = false; }
   render();
