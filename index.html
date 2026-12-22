@@ -202,6 +202,7 @@
   section.overdue .card { margin-top: 6px; }
   .pageTitle { display: flex; align-items: baseline; gap: 8px; margin: 12px 4px 2px; font-size: 20px; font-weight: 700; }
   .pageTitle small { font-size: 13px; font-weight: 400; color: var(--muted); }
+  .themaLink { font-size: 12px; opacity: .55; margin-top: 2px; }
   .pastLink { display: block; margin: 8px auto 0; border: 0; background: none; color: var(--muted); font-size: 13px; cursor: pointer; padding: 4px 8px; }
   .loadMore { text-align: center; color: var(--muted); font-size: 13px; padding: 24px 0 8px; }
   .newGroup { width: 100%; margin-top: 16px; border: 1px dashed var(--line); background: none; color: var(--muted);
@@ -211,13 +212,6 @@
   .card ul:empty + .donebar { border-top: 0; }
   .donebar button { border: 0; background: none; color: var(--muted); font-size: 13px; padding: 9px 0; cursor: pointer; }
   .donebar .dclr { color: var(--warn); }
-  /* Im Blick: wichtige Termine nach dieser Woche und Fristen */
-  .blick { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; margin: 10px -12px 0; padding: 0 12px; align-items: center; }
-  .blick::-webkit-scrollbar { display: none; }
-  .blick .bl { flex: none; font-size: 12px; color: var(--star); font-weight: 700; margin-right: 2px; }
-  .bchip { flex: none; border: 1px solid var(--line); background: var(--card); color: var(--ink); border-radius: 16px;
-    padding: 5px 10px; font-size: 13px; cursor: pointer; white-space: nowrap; display: inline-flex; gap: 5px; align-items: baseline; }
-  .bchip small { color: var(--muted); font-size: 12px; }
   .banner { margin-top: 10px; background: color-mix(in srgb, var(--star) 10%, var(--card)); border: 0;
     border-radius: 12px; padding: 6px 6px 6px 12px; display: flex; align-items: center; gap: 8px; font-size: 13px; }
   .banner span { flex: 1; color: var(--ink); }
@@ -263,7 +257,6 @@
   li.hl .fg { background: color-mix(in srgb, var(--star) 7%, var(--card)); box-shadow: inset 2px 0 0 color-mix(in srgb, var(--star) 70%, transparent); }
   li.hl .txt { font-size: 16px; font-weight: 600; color: var(--ink); }
   li.hl .hlb { font-size: 12px; }
-  .bchip.hlc { border-color: var(--star); }
   li.done .txt, li.done .tcol { color: var(--done); text-decoration: line-through; }
   li.done .cat, li.done .gdot { opacity: .3; }
   .quick { flex: none; border: 1px solid var(--line); background: none; border-radius: 8px; font-size: 13px; padding: 4px 8px; color: var(--accent); cursor: pointer; }
@@ -1021,24 +1014,24 @@ function render() {
 
 function renderPlan(out) {
   const t = today(), S = planStart(), isCurStart = iso(weekStart) === curWeek();
-  // Heute steht ganz oben; Hinweise (Überfällig, Im Blick, Backup) folgen direkt darunter
+  // Heute steht ganz oben; Hinweise (Überfällig, Backup) folgen direkt darunter
   const extras = [];
   if (isCurStart) {
     const od = overdueItems();
     if (od.length) extras.push(overdueBar(od));
-    const ib = inBlick(); if (ib) extras.push(ib);
     const bb = backupBanner(); if (bb) extras.push(bb);
-    if (wdIdx(t) > 0) {
-      const rng = WD[0] + (wdIdx(t) > 1 ? '–' + WD[wdIdx(t) - 1] : '');
-      const pl = el('button', 'pastLink', state.showPast ? '↑ Frühere Tage ausblenden' : 'Frühere Tage (' + rng + ') anzeigen');
-      pl.onclick = () => { state.showPast = !state.showPast; save(); render(); };
-      state.showPast ? out.push(pl) : extras.push(pl);
+    // Frühere Tage erscheinen per Tipp auf den Tag in der Wochenleiste; ausblenden geht hier
+    if (state.showPast) {
+      const pl = el('button', 'pastLink', '↑ Frühere Tage ausblenden');
+      pl.onclick = () => { state.showPast = false; save(); render(); };
+      out.push(pl);
     }
-    if (!state.weekThemes[curWeek()]) {
-      const tl = el('button', 'pastLink', '+ Wochenthema');
-      tl.onclick = () => openTheme(curWeek());
-      extras.push(tl);
-    }
+  }
+  // Wochenthema der laufenden Woche: dezent am Ende der Woche statt unter Heute
+  let themaLink = null;
+  if (isCurStart && !state.weekThemes[curWeek()]) {
+    themaLink = el('button', 'pastLink themaLink', '+ Wochenthema');
+    themaLink.onclick = () => openTheme(curWeek());
   }
   autoFill(monday(S));
   const ts = iso(t);
@@ -1047,8 +1040,10 @@ function renderPlan(out) {
     if (wdIdx(d) === 0) { autoFill(d); if (k > 0) out.push(weekSep(d)); }
     out.push(daySection(d));
     if (iso(d) === ts) out.push(...extras.splice(0));
+    if (themaLink && wdIdx(d) === 6) { out.push(themaLink); themaLink = null; }
   }
   out.push(...extras);
+  if (themaLink) out.push(themaLink);
   out.push(moreSentinel('…', () => { daysCount += 14; }));
 }
 function weekSep(ws) {
@@ -1118,28 +1113,6 @@ function overdueBar(od) {
   s.append(b);
   if (odOpen) { const card = el('div', 'card'), ul = el('ul'); od.forEach(i => ul.append(row(i, 'list'))); card.append(ul); s.append(card); }
   return s;
-}
-// Wichtiges nach dieser Woche und Gruppen-Fristen als eine Zeile
-function inBlick() {
-  const t = today(), endWeek = iso(addDays(monday(t), 6)), lim = iso(addDays(t, 14));
-  const stars = state.items.filter(i => (i.star || i.hl) && !i.done && i.date && i.date > endWeek).sort(byDate);
-  const gs = state.groups.filter(g => g.due && g.due <= lim && state.items.some(i => i.group === g.id && !i.done)).sort((a, b) => a.due.localeCompare(b.due));
-  if (!stars.length && !gs.length) return null;
-  const w = el('div', 'blick');
-  w.append(el('span', 'bl', '★ Im Blick'));
-  gs.forEach(g => {
-    const c = el('button', 'bchip'); c.style.borderColor = g.color;
-    c.append(document.createTextNode(g.name), el('small', null, 'bis ' + label(g.due)));
-    c.onclick = () => { g.collapsed = false; setView('some'); };
-    w.append(c);
-  });
-  stars.forEach(i => {
-    const c = el('button', 'bchip' + (i.hl ? ' hlc' : ''));
-    c.append(document.createTextNode((i.hl ? '✨ ' : '') + i.text), el('small', null, label(i.date)));
-    c.onclick = () => openItem(i);
-    w.append(c);
-  });
-  return w;
 }
 
 function renderSome(out) {
