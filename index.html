@@ -301,6 +301,7 @@
     <button class="todayBtn" id="toToday" hidden>Heute</button>
     <span class="sp"></span>
     <button class="nav" id="searchBtn" aria-label="Suche"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21"/></svg></button>
+    <button class="nav" id="buyBtn" aria-label="Kaufliste">🛒</button>
     <button class="nav" id="undoTop" aria-label="Rückgängig" hidden>↶</button>
     <button class="nav" id="setBtn" aria-label="Einstellungen">⚙</button>
   </div>
@@ -430,6 +431,7 @@ const PLACES = { schwarzwald: '🌲 Schwarzwald', kirchheim: '🏡 Kirchheim' };
 const CATS = {
   telefon:    ['📞', 'Anrufen',    '#7fd1ae', /(anrufen|telefonier|\bcall\b|zurückrufen|rückruf)/i],
   nachricht:  ['✉️', 'Schreiben',  '#a9c1ff', /(antworten|schreiben|e-?mail|nachricht|whatsapp|\bmail\b)/i],
+  einkauf:    ['🛒', 'Kaufen',     '#5cc8e0', /(kaufen|einkauf|besorgen|zalando|amazon|bestell|geschenk|terrex|schuhe)/i],
   mobility:   ['🧘', 'Mobility',   '#7ccfc4', /(blackroll|faszien|dehnen|stretch|yoga|mobility|rücken)/i],
   wandern:    ['🥾', 'Wandern',    '#9ccc65', /(wander|bergtour|berg ?tour|berghütte|hüttentour|gipfel|klettersteig|spaziergang|spazieren|\bhike|hiking)/i],
   sport:      ['🚴', 'Sport',      '#5fd0a0', /\b(rolle|blackroll|kraft|krafttraining|lauf|laufen|joggen|rad|rennrad|training|yoga|schwimm|fitness|gym|zwift|sport|dehnen)/i],
@@ -443,8 +445,7 @@ const CATS = {
   sozial:     ['❤️', 'Privat',     '#e58fd0', /(zweisamkeit|freunde|geburtstag|herdis|papa|mama|familie|besuch)/i],
   lernen:     ['📚', 'Lesen & Lernen', '#8fd3ff', /(lesen|podcast|lernen|kurs|buch|ki\b)/i],
   tv:         ['📺', 'TV & Serien', '#b48cff', /(tatort|netflix|serie|fernseh|\btv\b|film|prime|disney|sportschau)/i],
-  freizeit:   ['🎉', 'Freizeit',   '#ff9fb2', /(kino|konzert|ausflug|camping|museum|theater|party|feiern|urlaub|wellness)/i],
-  einkauf:    ['🛒', 'Einkauf',    '#5cc8e0', /(kaufen|einkauf|zalando|bestell|geschenk|terrex|schuhe)/i]
+  freizeit:   ['🎉', 'Freizeit',   '#ff9fb2', /(kino|konzert|ausflug|camping|museum|theater|party|feiern|urlaub|wellness)/i]
 };
 function catOf(item) {
   if (item.cat === 'none') return null;
@@ -562,7 +563,7 @@ const undoStack = [];
 const snap = () => JSON.stringify(Object.assign({}, state, { view: undefined, showPast: undefined, lastBackup: undefined, backupSnooze: undefined }));
 let lastSnap = snap();
 function save() {
-  if (state.view === 'search') { const v = state.view; state.view = lastView; const r = _save(); state.view = v; return r; }
+  if (state.view === 'search' || state.view === 'buy') { const v = state.view; state.view = lastView; const r = _save(); state.view = v; return r; }
   return _save();
 }
 function _save() {
@@ -911,13 +912,16 @@ function moreSentinel(text, grow) {
 function setHH() { requestAnimationFrame(() => document.documentElement.style.setProperty('--hh', $('hdr').offsetHeight + 'px')); }
 addEventListener('resize', setHH);
 function renderHeader() {
-  const v = state.view, search = v === 'search', isCur = iso(stripWs) === curWeek();
-  $('h1').textContent = search ? 'Suche' : 'KW ' + isoWeek(stripWs);
-  $('h2').textContent = search ? '' : rangeText(stripWs);
+  const v = state.view, buy = v === 'buy', search = v === 'search' || buy, isCur = iso(stripWs) === curWeek();
+  const nBuy = buy ? state.items.filter(i => isBuy(i) && !i.done).length : 0;
+  $('h1').textContent = buy ? 'Kaufliste' : search ? 'Suche' : 'KW ' + isoWeek(stripWs);
+  $('h2').textContent = buy ? (nBuy ? nBuy + ' offen' : 'alles erledigt') : search ? '' : rangeText(stripWs);
   $('betaTag').hidden = !BETA;
   $('prev').hidden = $('next').hidden = $('strip').hidden = search;
   $('toToday').hidden = search || (isCur && v === 'plan');
-  $('searchBtn').innerHTML = search ? '✕' : SEARCH_SVG;
+  $('searchBtn').innerHTML = v === 'search' ? '✕' : SEARCH_SVG;
+  $('buyBtn').textContent = buy ? '✕' : '🛒'; $('buyBtn').hidden = v === 'search';
+  $('searchBtn').hidden = buy;
   $('undoTop').hidden = !undoStack.length;
   const th = !search && state.weekThemes[iso(stripWs)];
   $('wkTheme').hidden = !th; if (th) $('wkTheme').textContent = '🎯 Woche: ' + th;
@@ -1014,6 +1018,7 @@ function render() {
   if (v === 'plan') renderPlan(out);
   else if (v === 'some') renderSome(out);
   else if (v === 'search') renderSearch(out);
+  else if (v === 'buy') renderBuy(out);
   $('main').replaceChildren(...out);
   renderHeader();
   renderTarget(); updatePreview();
@@ -1158,6 +1163,17 @@ function groupSection(g, items) {
   return s;
 }
 
+/* Kaufliste: alles mit Kategorie 🛒, sortiert nach „bis wann“ */
+const isBuy = i => catOf(i) === 'einkauf';
+function renderBuy(out) {
+  const all = state.items.filter(isBuy);
+  const open = all.filter(i => !i.done).sort((a, b) => (a.date || '9999').localeCompare(b.date || '9999') || (a.created || 0) - (b.created || 0));
+  const done = all.filter(i => i.done).sort((a, b) => (b.doneAt || 0) - (a.doneAt || 0));
+  const s = el('section', 'list');
+  const card = listCard(open.concat(done), 'buy', 'list');
+  if (!open.length && !done.length) { card.classList.remove('none'); card.append(el('div', 'loadMore', 'Noch nichts auf der Liste – unten eintippen, z. B. „Laufschuhe bis Freitag“')); }
+  s.append(card); out.push(s);
+}
 function renderSearch(out) {
   const inp = el('input', 'searchIn'); inp.placeholder = 'Aufgaben, Notizen, Unterpunkte …'; inp.value = searchQ; inp.enterKeyHint = 'search';
   const res = el('div');
@@ -1211,7 +1227,7 @@ function row(item, mode) {
   if (item.subs && item.subs.length) txt.append(el('span', 'prog', item.subs.filter(x => x.d).length + '/' + item.subs.length));
   if (item.rep) txt.append(el('span', 'repb', '🔁'));
   if (item.note) txt.append(el('span', 'note', item.note.split('\n')[0]));
-  if (mode === 'list') txt.append(el('small', null, label(item.date)));
+  if (mode === 'list') { const lb = state.view === 'buy' ? (item.date ? 'bis ' + label(item.date) : '') : label(item.date); if (lb) txt.append(el('small', null, lb)); }
   txt.onclick = () => { if (Date.now() - suppressClick > 400) openItem(item); };
   fg.append(txt);
   if (mode === 'list' && !item.done && item.date && item.date < tIso()) {
@@ -1892,6 +1908,11 @@ $('searchBtn').onclick = () => {
   else { lastView = state.view; state.view = 'search'; }
   render(); scrollTo(0, 0);
 };
+$('buyBtn').onclick = () => {
+  if (state.view === 'buy') state.view = lastView;
+  else { lastView = state.view; state.view = 'buy'; quickTarget = null; }
+  render(); scrollTo(0, 0);
+};
 $('prev').onclick = () => shiftWeek(-1);
 $('next').onclick = () => shiftWeek(1);
 $('title').onclick = toToday;
@@ -1911,12 +1932,12 @@ $('toToday').onclick = toToday;
 })();
 
 // Ziel für neue Aufgaben: sichtbar links in der Eingabezeile
-function curTarget() { return quickTarget || (state.view === 'some' ? { date: null, group: null } : { date: tIso(), group: null }); }
+function curTarget() { return quickTarget || (state.view === 'some' || state.view === 'buy' ? { date: null, group: null } : { date: tIso(), group: null }); }
 function targetLabel(tg) { return tg.group && grp(tg.group) ? grp(tg.group).name : tg.date ? label(tg.date) : 'Ohne Tag'; }
 function renderTarget() { $('qTarget').textContent = targetLabel(curTarget()) + ' ▾'; $('qTarget').classList.toggle('set', !!quickTarget); }
 function focusQuick(tg) { quickTarget = tg; renderTarget(); updatePreview(); $('qin').focus(); }
 function updatePreview() {
-  const v = $('qin').value, p = v.trim() ? parseQuick(v, curTarget().date) : null;
+  const v0 = $('qin').value, v = state.view === 'buy' ? v0.replace(/\bbis\s+(?=\S)/i, '') : v0, p = v.trim() ? parseQuick(v, curTarget().date) : null;
   $('qprev').textContent = p ? describe(p) : '';
   $('qprev').classList.toggle('show', !!p);
 }
@@ -1929,9 +1950,12 @@ $('qin').addEventListener('blur', () => setTimeout(() => {
 }, 250));
 $('quick').onsubmit = e => {
   e.preventDefault();
-  const tg = curTarget(), p = parseQuick($('qin').value, tg.date);
+  const buy = state.view === 'buy';
+  const raw = buy ? $('qin').value.replace(/\bbis\s+(?=\S)/i, '') : $('qin').value;
+  const tg = curTarget(), p = parseQuick(raw, tg.date);
   if (!p) return;
-  addParsed(p, tg.group);
+  const nIt = addParsed(p, tg.group);
+  if (buy) nIt.cat = 'einkauf';
   save();
   $('qin').value = '';
   render();
