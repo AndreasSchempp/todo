@@ -331,7 +331,7 @@
   <div class="srow"><span class="sl">Zeit</span><div class="chips row" id="eTimeRow"><label class="chip clock" id="eClockLbl">🕒 <span id="eClockTxt">Uhr…</span><input type="time" id="eClock" step="300"></label><input id="eTime" class="timeIn" inputmode="numeric" maxlength="5" placeholder="0800" autocomplete="off"><button class="chip" id="eNoTime">ohne</button><span id="eTimeChips" style="display:contents"></span></div></div>
   <div id="eSeries" class="chips" style="margin-top:10px;align-items:center"></div>
   <div class="chips" id="eMore" style="margin-top:12px">
-    <button class="chip" id="eHl">✨ Highlight</button><button class="chip" id="eStar">★ Wichtig</button><button class="chip" id="eTpl"></button>
+    <button class="chip" id="eHl">✨ Highlight</button><button class="chip" id="eBuy">🛒 Kaufliste</button><button class="chip" id="eStar">★ Wichtig</button><button class="chip" id="eTpl"></button>
     <button class="chip" data-sec="secNote">📝 Notiz</button><button class="chip" data-sec="secSubs">☑ Unterpunkte</button>
     <button class="chip" data-sec="secRep">🔁 Wiederholen</button><button class="chip" data-sec="secCat">🏷 Kategorie</button><button class="chip" data-sec="secGrp">📁 Gruppe</button>
   </div>
@@ -431,7 +431,6 @@ const PLACES = { schwarzwald: '🌲 Schwarzwald', kirchheim: '🏡 Kirchheim' };
 const CATS = {
   telefon:    ['📞', 'Anrufen',    '#7fd1ae', /(anrufen|telefonier|\bcall\b|zurückrufen|rückruf)/i],
   nachricht:  ['✉️', 'Schreiben',  '#a9c1ff', /(antworten|schreiben|e-?mail|nachricht|whatsapp|\bmail\b)/i],
-  einkauf:    ['🛒', 'Kaufen',     '#5cc8e0', /(kaufen|einkauf|besorgen|zalando|amazon|bestell|geschenk|terrex|schuhe)/i],
   mobility:   ['🧘', 'Mobility',   '#7ccfc4', /(blackroll|faszien|dehnen|stretch|yoga|mobility|rücken)/i],
   wandern:    ['🥾', 'Wandern',    '#9ccc65', /(wander|bergtour|berg ?tour|berghütte|hüttentour|gipfel|klettersteig|spaziergang|spazieren|\bhike|hiking)/i],
   sport:      ['🚴', 'Sport',      '#5fd0a0', /\b(rolle|blackroll|kraft|krafttraining|lauf|laufen|joggen|rad|rennrad|training|yoga|schwimm|fitness|gym|zwift|sport|dehnen)/i],
@@ -445,7 +444,8 @@ const CATS = {
   sozial:     ['❤️', 'Privat',     '#e58fd0', /(zweisamkeit|freunde|geburtstag|herdis|papa|mama|familie|besuch)/i],
   lernen:     ['📚', 'Lesen & Lernen', '#8fd3ff', /(lesen|podcast|lernen|kurs|buch|ki\b)/i],
   tv:         ['📺', 'TV & Serien', '#b48cff', /(tatort|netflix|serie|fernseh|\btv\b|film|prime|disney|sportschau)/i],
-  freizeit:   ['🎉', 'Freizeit',   '#ff9fb2', /(kino|konzert|ausflug|camping|museum|theater|party|feiern|urlaub|wellness)/i]
+  freizeit:   ['🎉', 'Freizeit',   '#ff9fb2', /(kino|konzert|ausflug|camping|museum|theater|party|feiern|urlaub|wellness)/i],
+  einkauf:    ['🛒', 'Kaufen',     '#5cc8e0', /(\bkaufen|einkaufen|besorgen)/i]
 };
 function catOf(item) {
   if (item.cat === 'none') return null;
@@ -533,6 +533,7 @@ function load(obj) {
   }
   if (!s.dayKinds) s.dayKinds = {};
   if (!s.weekThemes) s.weekThemes = {};
+  if (!s.buyMig) { s.items.forEach(i => { if (i.cat === 'einkauf') i.buy = true; }); s.buyMig = true; }
   s.showPast = false;   // Frühere Tage nur bis zum nächsten Öffnen – standardmäßig steht Heute oben
   s.items.forEach(i => { const st = splitTime(i.text); if (st.time && st.text) { i.text = st.text; i.time = st.time; if (i.tpl) i.tpl = st.text.toLowerCase(); } });
   if (!s.tplSkip) s.tplSkip = {};
@@ -1164,14 +1165,19 @@ function groupSection(g, items) {
 }
 
 /* Kaufliste: alles mit Kategorie 🛒, sortiert nach „bis wann“ */
-const isBuy = i => catOf(i) === 'einkauf';
+const isBuy = i => !!i.buy;
+function setBuy(item, on) {
+  if (on) item.buy = true; else { delete item.buy; if (item.cat === 'einkauf') delete item.cat; }
+  save(); render();
+  showToast(on ? '🛒 Auf die Kaufliste' : 'Von der Kaufliste genommen');
+}
 function renderBuy(out) {
   const all = state.items.filter(isBuy);
   const open = all.filter(i => !i.done).sort((a, b) => (a.date || '9999').localeCompare(b.date || '9999') || (a.created || 0) - (b.created || 0));
   const done = all.filter(i => i.done).sort((a, b) => (b.doneAt || 0) - (a.doneAt || 0));
   const s = el('section', 'list');
   const card = listCard(open.concat(done), 'buy', 'list');
-  if (!open.length && !done.length) { card.classList.remove('none'); card.append(el('div', 'loadMore', 'Noch nichts auf der Liste – unten eintippen, z. B. „Laufschuhe bis Freitag“')); }
+  if (!open.length && !done.length) { card.classList.remove('none'); card.append(el('div', 'loadMore', 'Leer. Unten eintippen (z. B. „Laufschuhe bis Freitag“) oder bei einer Aufgabe „🛒 Kaufliste“ antippen.')); }
   s.append(card); out.push(s);
 }
 function renderSearch(out) {
@@ -1210,8 +1216,13 @@ function row(item, mode) {
   bg.append(el('span', 'l', item.done ? '↺ Wieder offen' : '✓ Erledigt'));
   const acts = el('div', 'acts');
   const mkAct = (cls, ico, txt, fn) => { const b = el('button', cls); b.append(el('b', null, ico), el('span', null, txt)); b.onclick = e => { e.stopPropagation(); closeOpenRow(true); fn(); }; acts.append(b); };
-  mkAct('a-mv', '→', label(postponeTarget(item)), () => postpone(item));
-  mkAct('a-dt', '📅', 'Datum…', () => openItem(item));
+  if (state.view === 'buy') {
+    mkAct('a-dt', '📅', 'Bis…', () => openItem(item));
+    mkAct('a-mv', '🛒', 'Von Liste', () => setBuy(item, false));
+  } else {
+    mkAct('a-mv', '→', label(postponeTarget(item)), () => postpone(item));
+    mkAct('a-dt', '📅', 'Datum…', () => openItem(item));
+  }
   mkAct('a-del', '🗑', 'Löschen', () => removeItems([item], 'Gelöscht: ' + item.text));
   const fg = el('div', 'fg');
   const grip = el('span', 'grip', '⋮⋮');
@@ -1235,8 +1246,8 @@ function row(item, mode) {
     q.onclick = () => { item.date = tIso(); save(); render(); };
     fg.append(q);
   }
-  const ck = catOf(item);
-  const c = el('span', 'cat', ck ? CATS[ck][0] : '');
+  const ck = item.buy && state.view !== 'buy' ? 'einkauf' : catOf(item);
+  const c = el('span', 'cat', ck && !(state.view === 'buy' && ck === 'einkauf') ? CATS[ck][0] : '');
   if (ck) c.title = CATS[ck][1];
   fg.append(c);
   const chk = el('button', 'chk');
@@ -1512,6 +1523,7 @@ function openItem(item) {
 function renderEdit() {
   const it = editing, t = today(), cur = it.date;
   $('eStar').classList.toggle('on', !!it.star);
+  $('eBuy').classList.toggle('on', !!it.buy);
   $('eHl').classList.toggle('on', !!it.hl); $('eHl').style.display = it.date ? '' : 'none';
   const b = $('eTpl');
   if (cur) {
@@ -1664,6 +1676,7 @@ function renderLinks() {
 $('eNoTime').onclick = () => { $('eTime').value = ''; renderEdit(); };
 $('eStar').onclick = () => { editing.star = !editing.star; renderEdit(); };
 $('eHl').onclick = () => { editing.hl = !editing.hl; renderEdit(); };
+$('eBuy').onclick = () => { if (editing.buy) { delete editing.buy; if (editing.cat === 'einkauf') delete editing.cat; } else editing.buy = true; renderEdit(); };
 $('eTpl').onclick = () => {
   const k = wdIdx(parse(editing.date)), txt = $('eText').value.trim() || editing.text;
   const list = state.template[k], ix = list.findIndex(x => tplKey(x) === txt.toLowerCase());
@@ -1955,7 +1968,7 @@ $('quick').onsubmit = e => {
   const tg = curTarget(), p = parseQuick(raw, tg.date);
   if (!p) return;
   const nIt = addParsed(p, tg.group);
-  if (buy) nIt.cat = 'einkauf';
+  if (buy) nIt.buy = true;
   save();
   $('qin').value = '';
   render();
