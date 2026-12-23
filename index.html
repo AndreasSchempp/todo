@@ -601,6 +601,14 @@ function sortItems(a, b) {
   if (a.done !== b.done) return a.done ? 1 : -1;
   return (a.order || 0) - (b.order || 0);
 }
+// Termine mit Uhrzeit stehen immer chronologisch; Aufgaben ohne Zeit behalten ihren Platz dazwischen
+function timeSorted(list) {
+  const fixed = x => !x.time || x.done || x.hl;
+  const slots = list.map((x, k) => fixed(x) ? -1 : k).filter(k => k >= 0);
+  const timed = slots.map(k => list[k]).sort((a, b) => a.time.localeCompare(b.time));
+  const out = list.slice(); slots.forEach((k, j) => { out[k] = timed[j]; });
+  return out;
+}
 function renumber(date, group) {
   bucketOf(date, group).sort((a, b) => (a.order || 0) - (b.order || 0)).forEach((x, k) => { x.order = k + 1; });
 }
@@ -1056,7 +1064,7 @@ function weekSep(ws) {
 }
 function daySection(d) {
   const ds = iso(d), k = wdIdx(d), kc = dayKind(ds), pl = dayPlace(ds);
-  const items = state.items.filter(i => i.date === ds).sort((a, b) => (!!(b.hl && !b.done) - !!(a.hl && !a.done)) || sortItems(a, b));
+  const items = timeSorted(state.items.filter(i => i.date === ds).sort((a, b) => (!!(b.hl && !b.done) - !!(a.hl && !a.done)) || sortItems(a, b)));
   const diff = Math.round((d - today()) / 864e5);
   const s = el('section', 'day k-' + kc + (diff === 0 ? ' today' : '') + (diff < 0 ? ' past' : ''));
   s.id = 'd-' + ds; s.dataset.ds = ds; s.dataset.drop = JSON.stringify({ date: ds });
